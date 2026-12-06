@@ -444,6 +444,8 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
         <div id="zoneSec"><div class="sec">Zones</div>
         <div class="seg" id="zseg"><button data-zs="zone">Polygone</button><button data-zs="rect">Rectangle</button><button data-zs="circle">Cercle</button></div>
         <div id="zgrid"></div></div>
+        <div class="sec">Mesure</div>
+        <button class="prow" data-ms="1"><svg class="s" width="34" height="14" viewBox="0 0 34 14"><path d="M3 7h28" stroke="#202124" stroke-width="2"/><path d="M2 7l6-4v8zM32 7l-6-4v8z" fill="#202124"/></svg>Mesurer une distance</button>
         <div class="sec">Textes</div>
         <button class="prow" data-tx="1"><b style="font:700 14px Roboto,Arial;width:34px;text-align:center">Aa</b>Ajouter un texte</button>
       </div>
@@ -586,7 +588,7 @@ const UNKNOWN={k:'?',label:'Pictogramme retiré',c:'#9e9e9e',g:T('?',13)};
 const L_=(k,label,color,weight,dash,cap)=>({k,label,st:{color,weight,dash:dash||'',cap:cap||'round'}});
 const LINES=[L_('trace','Parcours','#1565c0',6),L_('rail','Rail de sécurité','#78909c',4),L_('bottes','Bottes de paille','#d4a017',7,'1 10'),
 L_('pneus','Mur de pneus','#424242',7,'1 10'),L_('rubalise','Rubalise / zone interdite','#d32f2f',3,'8 6','butt'),L_('barriere','Barrières public','#2e7d32',3,'10 4','butt'),
-L_('itisecours','Itinéraire secours','#1565c0',4,'12 7','butt'),L_('evac','Itinéraire d\'évacuation','#ef6c00',4,'4 7'),L_('libre','Ligne libre','#7b1fa2',3)];
+L_('itisecours','Itinéraire secours','#1565c0',4,'12 7','butt'),L_('evac','Itinéraire d\'évacuation','#ef6c00',4,'4 7'),L_('libre','Ligne libre','#7b1fa2',3),L_('mesure','Mesure','#ffffff',3)];
 const Z_=(k,label,color,fill,op,hatch)=>({k,label,st:{color,weight:2,dash:'',fill,op,hatch:!!hatch}});
 const ZONES=[Z_('z_public','Zone public autorisée','#2e7d32','#43a047',.3),Z_('z_interdit','Zone interdite au public','#c62828','#e53935',.35,1),
 Z_('z_paddock',"Parc d'assistance",'#1565c0','#1e88e5',.25),Z_('z_parking','Parking','#455a64','#78909c',.25),Z_('z_secours','Zone secours / DZ','#ad1457','#d81b60',.25),
@@ -874,6 +876,7 @@ function initMap(){
   map.on('pm:create',onCreate);map.on('pm:drawend',()=>{if(GEO[tool]){tool='select';railUI();hint()}})}
  else toast('Outils de tracé indisponibles : bibliothèque non chargée (connexion Internet requise).');
  map.on('click',onMapClick);
+ map.on('mousemove',e=>{if(tool!=='measure'||!mA||!mG)return;mG.clearLayers();L.circleMarker(mA,{radius:5,color:'#202124',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(mG);L.polyline([mA,e.latlng],{color:'#fff',weight:2.5,dashArray:'6 5',interactive:false,pmIgnore:true}).addTo(mG);L.tooltip({permanent:true,direction:'top',className:'lbl',offset:[0,-6]}).setLatLng(e.latlng).setContent(mesLbl(mA,e.latlng)).addTo(mG)});
  map.on('moveend',onMove);map.on('zoomend',drawArrows);
  const ro=new ResizeObserver(()=>map.invalidateSize({pan:false}));ro.observe($('#map'))}
 function showEditor(d,p){if(typeof L==='undefined'){toast('Cartographie indisponible : une connexion Internet est nécessaire pour charger la carte.');location.hash='d-'+d.id;return}const same=curP===p;curD=d;curP=p;show('editor');if(!map)initMap();map.invalidateSize();
@@ -908,7 +911,7 @@ function baseThumb(){if(!map||!curP||!$('#baseBtn'))return;const k=curP.base==='
 
 /* outils */
 function setTool(t){if(PM&&map)map.pm.disableDraw();if(GEO[t]&&!PM){toast('Outil indisponible : la bibliothèque de tracé n\'a pas pu être chargée.');t='select'}
- if(t==='pan')cont=null;const was=tool;tool=t;if(!map)return;showCont();$('#map').classList.toggle('cross',!['select','pan'].includes(t));$('#map').classList.toggle('panm',t==='pan');if(t!=='select'&&sel)deselect();
+ if(t==='pan')cont=null;if(t!=='measure'){mA=null;mG&&mG.clearLayers()}const was=tool;tool=t;if(!map)return;showCont();$('#map').classList.toggle('cross',!['select','pan'].includes(t));$('#map').classList.toggle('panm',t==='pan');if(t!=='select'&&sel)deselect();
  if((t==='pan')!==(was==='pan'))layers.forEach(l=>{if(l.dragging&&l instanceof L.Marker)t==='pan'?l.dragging.disable():l.dragging.enable()});
  if(t==='pan'){$('#side').classList.add('off')}
  if(GEO[t]){const z=t==='line',st=z?LINE[pre.line].st:ZONE[pre.zone].st,o=pathOpts({kind:z?'line':'poly',style:st});
@@ -921,7 +924,7 @@ $('#rail').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(
  if(t==='export')return $('#bExpGeo').click();
  if(t==='select'||t==='free'){$('#side').classList.remove('off');setTab('lib')}setTool(t)});
 function hint(){const h=$('#hint');if(!curP){h.textContent='';return}
- const m={cut:'Cliquez sur le parcours à l\'endroit où commence le nouveau secteur · Échap pour annuler',pan:curP.features.length?'':'Recherchez le lieu de l\'épreuve, puis passez en mode édition (crayon) pour ajouter des éléments',picto:`Cliquez sur la carte pour placer « ${pdef(pre.picto).label} » · Échap pour terminer`,line:`${LINE[pre.line].label} : cliquez ${DB.prefs.snap!==false?'quelques points le long de la route (elle sera suivie automatiquement)':'pour chaque point'}, double-clic pour terminer · Échap pour annuler`,
+ const m={measure:mA?'Touchez le second point de la mesure · Échap pour annuler':'Touchez le premier point de la mesure',cut:'Cliquez sur le parcours à l\'endroit où commence le nouveau secteur · Échap pour annuler',pan:curP.features.length?'':'Recherchez le lieu de l\'épreuve, puis passez en mode édition (crayon) pour ajouter des éléments',picto:`Cliquez sur la carte pour placer « ${pdef(pre.picto).label} » · Échap pour terminer`,line:`${LINE[pre.line].label} : cliquez ${DB.prefs.snap!==false?'quelques points le long de la route (elle sera suivie automatiquement)':'pour chaque point'}, double-clic pour terminer · Échap pour annuler`,
  free:`Dessin à main levée – ${pre.freeKind==='zone'?ZONE[pre.zone].label:LINE[pre.line].label} : dessinez au stylet, au doigt ou à la souris, le trait sera nettoyé automatiquement${contF()?' · Recommencez au point bleu pour prolonger la même ligne':''} · Espace + glisser (ou deux doigts) pour déplacer la carte · Échap pour terminer`,
  zone:`${ZONE[pre.zone].label} : cliquez pour chaque sommet, cliquez le premier point pour fermer`,rect:`${ZONE[pre.zone].label} : cliquez-glissez pour tracer le rectangle`,circle:`${ZONE[pre.zone].label} : cliquez au centre puis étirez le rayon`,text:'Cliquez sur la carte pour placer le texte'};
  if(!m[tool]&&tool==='select'&&!sel&&penSeen&&curP.features.length){h.textContent=contF()?'Stylet : dessinez pour tracer le parcours · repartez du point bleu pour le prolonger':'Stylet : dessinez sur la carte pour tracer le parcours à main levée';return}
@@ -975,6 +978,11 @@ function drawArrows(){if(!map||!curP)return;if(!arrG)arrG=L.layerGroup().addTo(m
   for(let i=1;i<f.lls.length;i++){const a=L.latLng(f.lls[i-1]),b=L.latLng(f.lls[i]),d=a.distanceTo(b);if(!d)continue;const pa=SM.project(a),pb=SM.project(b),ang=-Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI;
    while(next<=acc+d){const t=(next-acc)/d,ll=[a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t];
     const mk=L.marker(ll,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-1000,icon:L.divIcon({className:'arw',iconSize:[20,20],iconAnchor:[10,10],html:`<div style="transform:rotate(${(ang+bear()).toFixed(1)}deg)">${ARW(secColor(f,S,next))}</div>`})});mk._ang=ang;mk.addTo(arrG);next+=100}acc+=d}});
+ curP.features.forEach(f=>{if(f.kind!=='line'||f.preset!=='mesure'||f.hidden||f.lls.length<2)return;const A=f.lls[0],B=f.lls[f.lls.length-1],SM=L.Projection.SphericalMercator,pa=SM.project(L.latLng(A)),pb=SM.project(L.latLng(B)),ang=-Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI;
+  L.polyline([A,B],{color:'#202124',weight:5,opacity:.55,interactive:false,pmIgnore:true}).addTo(secG);
+  if(tool==='pan'||(tool==='select'&&sel!==f.id)){const hit=L.polyline([A,B],{weight:26,opacity:0,color:'#000',interactive:true,bubblingMouseEvents:false,pmIgnore:true,className:'hitl'});hit.on('click',ev=>{L.DomEvent.stop(ev);if(tool==='pan')return showInfo(f,ev.latlng);select(f.id)});hitLs.push(hit)}L.polyline([A,B],{color:'#fff',weight:2.5,interactive:false,pmIgnore:true}).addTo(secG);
+  [[B,ang],[A,ang+180]].forEach(([p,a])=>{const mk=L.marker(p,{interactive:false,keyboard:false,pmIgnore:true,icon:L.divIcon({className:'arw',iconSize:[18,18],iconAnchor:[9,9],html:`<div style="transform:rotate(${(a+bear()).toFixed(1)}deg)"><svg viewBox="0 0 18 18" width="18" height="18" style="display:block"><path d="M17 9L4 2.5v13z" fill="#fff" stroke="#202124" stroke-width="1.3" stroke-linejoin="round" transform="translate(-4 0)"/></svg></div>`})});mk._ang=a;mk.addTo(arrG)});
+  L.marker([(A[0]+B[0])/2,(A[1]+B[1])/2],{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:500,icon:L.divIcon({className:'kmm',iconSize:null,html:`<span style="background:rgba(32,33,36,.88);font-size:12px;padding:4px 8px">${mesLbl(A,B)}</span>`})}).addTo(arrG)});
  hitLs.forEach(h=>h.addTo(secG));hitLs=[]; updDleg()}
 function rebuildAll(){setTimeout(drawArrows);layers.forEach(l=>{l.pm&&l.pm.enabled&&l.pm.enabled()&&l.pm.disable()});fg.clearLayers();layers.clear();curP.features.forEach(mkLayer);if(sel){const s=sel;sel=null;if(getF(s))select(s)}}
 function orderPaths(){curP.features.forEach(f=>{const l=layers.get(f.id);if(l&&l.bringToFront&&map.hasLayer(l)&&!(l instanceof L.Marker))l.bringToFront()})}
@@ -996,8 +1004,8 @@ function wpMarkers(f){f.wp.forEach((p,i)=>{const end=i===0||i===f.wp.length-1,m=
  m.on('contextmenu',ev=>{L.DomEvent.stop(ev);if(f.wp.length>2){f.wp.splice(i,1);routeSnap(f,true)}else toast('Un tracé garde au moins 2 points')})})}
 function addWp(f,ll){const p=[ll.lat,ll.lng],d=(a,b)=>L.latLng(a).distanceTo(b);let bi=1,bc=Infinity;
  for(let i=1;i<f.wp.length;i++){const c=d(f.wp[i-1],p)+d(p,f.wp[i])-d(f.wp[i-1],f.wp[i]);if(c<bc){bc=c;bi=i}}f.wp.splice(bi,0,a2(ll));routeSnap(f,true)}
-function select(id){if(sel===id){renderProps();return}deselect(true);sel=id;const f=getF(id);hiLite(f,layers.get(id));renderProps();markList();hint();if(f&&f.preset==='trace')drawArrows()}
-function deselect(silent){const wasTr=sel&&getF(sel)?.preset==='trace';if(wasTr)setTimeout(drawArrows);if(sel){const l=layers.get(sel);if(l){if(l.pm&&l.pm.enabled&&l.pm.enabled())l.pm.disable();if(l.pm&&l.pm.layerDragEnabled&&l.pm.layerDragEnabled())l.pm.disableLayerDrag();const e=l.getElement&&l.getElement();e&&e.classList.remove('sel')}}
+function select(id){if(sel===id){renderProps();return}deselect(true);sel=id;const f=getF(id);hiLite(f,layers.get(id));renderProps();markList();hint();if(f&&(f.preset==='trace'||f.preset==='mesure'))drawArrows()}
+function deselect(silent){const wasTr=sel&&['trace','mesure'].includes(getF(sel)?.preset);if(wasTr)setTimeout(drawArrows);if(sel){const l=layers.get(sel);if(l){if(l.pm&&l.pm.enabled&&l.pm.enabled())l.pm.disable();if(l.pm&&l.pm.layerDragEnabled&&l.pm.layerDragEnabled())l.pm.disableLayerDrag();const e=l.getElement&&l.getElement();e&&e.classList.remove('sel')}}
  sel=null;moving=null;wpG&&wpG.clearLayers();if(!silent){renderProps();markList();hint()}}
 /* dessin à main levée */
 let stroke=null,penSeen=false,cont=null,contG=null,spacePan=false;
@@ -1040,7 +1048,12 @@ function finishStroke(){const s=stroke;stroke=null;map.removeLayer(s.line);map.d
    refreshLayer(c);commit();showCont();if(c.snap&&c.wp)routeSnap(c,true);return}}
  Object.assign(f,{id:uid(),note:'',lbl:false});const lb=(f.kind==='line'?LINE:ZONE)[f.preset].label;f.name=curP.features.some(x=>x.preset===f.preset)?nextName(lb,x=>x.preset===f.preset):lb;
  curP.features.push(f);mkLayer(f);orderPaths();commit();if(f.kind==='line'){cont=f.id;showCont()}if(f.snap)routeSnap(f)}
-function onMapClick(e){if(!curP)return;if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,e.latlng);return}if(tool==='picto')addPicto(e.latlng);else if(tool==='text')addText(e.latlng);else if(tool==='select'&&sel)deselect()}
+let mA=null,mG=null;
+function mesLbl(a,b){return nf0.format(Math.round(L.latLng(a).distanceTo(b)))+' m'}
+function measureClick(ll){if(!mG)mG=L.layerGroup().addTo(map);if(!mA){mA=ll;mG.clearLayers();L.circleMarker(ll,{radius:5,color:'#202124',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(mG);hint();return}
+ const f={id:uid(),kind:'line',preset:'mesure',style:clone(LINE.mesure.st),lls:[a2(mA),a2(ll)],note:'',lbl:false};f.name=nextName('Mesure',x=>x.preset==='mesure');mA=null;mG.clearLayers();
+ curP.features.push(f);mkLayer(f);orderPaths();commit();setTool('select');select(f.id)}
+function onMapClick(e){if(!curP)return;if(tool==='measure')return measureClick(e.latlng);if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,e.latlng);return}if(tool==='picto')addPicto(e.latlng);else if(tool==='text')addText(e.latlng);else if(tool==='select'&&sel)deselect()}
 function nextName(base,test){const n=curP.features.filter(test).length+1;return base+' '+n}
 function nextNum(){return curP.features.reduce((m,x)=>x.kind==='picto'&&pdef(x.k).vest&&+x.num>m?+x.num:m,0)+1}
 function addPicto(ll){const d=pdef(pre.picto),f={id:uid(),kind:'picto',k:d.k,ll:a2(ll),size:32,rot:0,lbl:!!d.lbl,note:''};if(d.vest){f.num=nextNum();f.shownum=true;f.name='MP'+f.num;curP.features.push(f);mkLayer(f);commit();return}
@@ -1082,7 +1095,7 @@ $('[data-tab=lib].tabc').addEventListener('click',e=>{const b=e.target.closest('
  if(b.dataset.cdel){const k=b.dataset.cdel,c=DB.custom.find(x=>x.k===k),used=DB.dossiers.reduce((n,d)=>n+d.plans.reduce((m,p)=>m+p.features.filter(f=>f.k===k).length,0),0);
   return confirmBox('Supprimer le pictogramme ?',`« ${esc(c.label)} » sera retiré de la bibliothèque.${used?` Il est utilisé ${used} fois : ces éléments s'afficheront avec un point d'interrogation gris.`:''}`,'Supprimer',()=>{DB.custom=DB.custom.filter(x=>x!==c);save();renderLib();rebuildAll()})}
  if(b.dataset.pk){pre.picto=b.dataset.pk;setTool('picto')}else if(b.dataset.lk){if(pre.line!==b.dataset.lk)cont=null;pre.line=b.dataset.lk;pre.freeKind='line';setTool(tool==='free'?'free':'line')}else if(b.dataset.zk){pre.zone=b.dataset.zk;pre.freeKind='zone';if(tool==='free')return setTool('free');setTool(['rect','circle'].includes(tool)?tool:'zone')}else if(b.dataset.zs)setTool(b.dataset.zs);
- else if(b.dataset.tx)setTool('text');else if(b.id==='bNewPk')newPictoDlg()});
+ else if(b.dataset.ms)setTool('measure');else if(b.dataset.tx)setTool('text');else if(b.id==='bNewPk')newPictoDlg()});
 function renderEls(){const fs=curP.features,q=$('#elq').value.trim().toLowerCase(),c=k=>fs.filter(f=>k.includes(f.kind)).length;
  const G=[['Pictogrammes',['picto']],['Lignes',['line']],['Zones',['poly','circle']],['Textes',['text']]];let h='';
  G.forEach(([t,k])=>{const ls=fs.filter(f=>k.includes(f.kind)&&(!q||(f.name||'').toLowerCase().includes(q)));if(!ls.length)return;
@@ -1134,7 +1147,7 @@ let altBusy=null;
 async function loadAlt(f){const k=altKey(f);if(f.alt&&f.alt.k===k||altBusy===k)return;altBusy=k;
  try{const [a,b]=await Promise.all([getAlt(f.lls[0]),getAlt(f.lls[f.lls.length-1])]);f.alt={k,a,b};save()}catch(e){f.alt={k,err:1}}altBusy=null;if(sel===f.id)updMes();if(infoPop&&infoF===f.id&&map.hasLayer(infoPop))infoPop.setContent(infoHTML(f))}
 let infoPop=null,infoF=null;
-function infoHTML(f){const d=f.kind==='picto'?pdef(f.k):null,t=d&&d.vest?'Poste commissaire MP'+(f.num??''):f.kind==='line'&&f.preset==='trace'?'Parcours':(f.name||KIND[f.kind]);
+function infoHTML(f){const d=f.kind==='picto'?pdef(f.k):null,t=d&&d.vest?'Poste commissaire MP'+(f.num??''):f.kind==='line'&&f.preset==='trace'?'Parcours':f.preset==='mesure'?'Mesure':(f.name||KIND[f.kind]);
  const S=f.kind==='line'&&f.preset==='trace'?secs(f):null,cd=S?cumD(f.lls):null,tt=cd?cd[cd.length-1]:0;
  return `<div class="info"><b>${esc(t)}</b>${d&&d.vest&&f.redflag?'<span class="rfb">Drapeau rouge</span>':''}<div class="mes">${mesHTML(f)}</div>${S?`<div class="mes">${S.filter(x=>x.d<tt).map((x,i,a)=>`<span><i style="display:inline-block;width:14px;height:4px;border-radius:2px;background:${col(x.c)};vertical-align:middle;margin-right:6px"></i>${esc(x.n)}</span><b>${fmtLen((i<a.length-1?a[i+1].d:tt)-x.d)}</b>`).join('')}</div>`:''}${f.note?`<p class="note" style="white-space:pre-wrap">${esc(f.note)}</p>`:''}</div>`}
 function showInfo(f,ll){infoF=f.id;infoPop=L.popup({maxWidth:300,minWidth:230,className:'infop',autoPanPadding:[40,40]}).setLatLng(f.kind==='picto'||f.kind==='text'?f.ll:ll).setContent(infoHTML(f)).openOn(map)}
@@ -1152,6 +1165,7 @@ function trInfo(f){const i=f.info||{},sl=curD&&curD.type==='slalom';return `<lab
  <label class="l" for="ti_etat">État de la surface</label><textarea class="f" id="ti_etat" data-ti="etat" rows="3" placeholder="Remarques sur l'état de la chaussée">${esc(i.etat||'')}</textarea>`}
 function mesHTML(f){if(f.kind==='line'&&f.preset==='trace'){const e=trEff(f),w=(k,lab)=>{const v=trVal(e,k),t=trFmt(k,v);return `<span>${lab}</span><b>${t==null?(k==='altA'||k==='altB'?(e.err?'indisponible':'calcul…'):'–'):t}</b>`};
   return w('len','Longueur')+w('altA','Altitude départ')+w('altB','Altitude arrivée')+w('deniv','Dénivelé')+w('pente','Pente moyenne')+(e.wmin!=null||e.wmax!=null?w('wmin','Largeur minimum')+w('wmax','Largeur maximum'):'')+(()=>{const i=f.info||{},sl=curD&&curD.type==='slalom';let r='';if(i.chicanes!=null&&i.chicanes!=='')r+=`<span>Chicanes</span><b>${esc(i.chicanes)}</b>`;if(sl&&i.portes!=null&&i.portes!=='')r+=`<span>Portes</span><b>${esc(i.portes)}</b>`;if(i.revet)r+=`<span>Revêtement</span><b>${esc(i.revet)}</b>`;if(i.etat)r+=`<span>État de la surface</span><b style="white-space:pre-wrap">${esc(i.etat)}</b>`;return r})()}
+ if(f.kind==='line'&&f.preset==='mesure')return `<span>Distance</span><b>${mesLbl(f.lls[0],f.lls[f.lls.length-1])}</b>`;
  if(f.kind==='line'){const L1=lenM(f.lls);return `<span>Longueur</span><b>${fmtLen(L1)}</b><span>Points</span><b>${f.lls.length}</b>`}
  if(f.kind==='poly')return `<span>Surface</span><b>${fmtArea(areaM2(f.lls))}</b><span>Périmètre</span><b>${fmtLen(lenM([...f.lls,f.lls[0]]))}</b>`;
  if(f.kind==='circle')return `<span>Surface</span><b>${fmtArea(Math.PI*f.r*f.r)}</b><span>Diamètre</span><b>${fmtLen(2*f.r)}</b>`;
@@ -1167,6 +1181,7 @@ function secUI(f){const S=secs(f)||[{d:0,c:f.style.color,n:'Secteur 1'}],c=cumD(
  return `<label class="l">Secteurs</label>${S.map((s,i)=>{const e=i<S.length-1?Math.min(S[i+1].d,tot):tot;return `<div class="secr"><input class="f" type="color" data-sc="${i}" value="${col(s.c)}" title="Couleur du secteur"><input class="f" data-sn="${i}" value="${esc(s.n)}" aria-label="Nom du secteur"><span class="meta">${fmtLen(Math.min(s.d,tot))} → ${fmtLen(e)}</span>${i?`<button class="ib sm" type="button" data-sd="${i}" title="Supprimer cette limite">${ic('close')}</button>`:'<span></span>'}</div>`}).join('')}
  <button class="btn" type="button" data-pa="cut" style="width:100%">${ic('plus')}Ajouter une limite de secteur</button>`}
 function renderProps(){const P=$('#props'),f=sel&&getF(sel);P.classList.toggle('on',!!f);if(!f){P.innerHTML='';return}const s=f.style||{};let h='';
+ if(f.kind==='line'&&f.preset==='mesure'){P.innerHTML=`<div class="phd"><span class="sym">${sym(f)}</span><b>Mesure</b><button class="ib" data-pa="close" title="Fermer (Échap)">${ic('close')}</button></div><div class="pbd"><div class="mes">${mesHTML(f)}</div><p class="note">Faites glisser les extrémités pour ajuster la mesure.</p><div class="acts"><button class="btn" data-pa="zoom">${ic('zoom')}Centrer</button><button class="btn dng" data-pa="del">${ic('trash')}Supprimer</button></div></div>`;return}
  if(f.kind==='text')h+=`<label class="l">Texte</label><textarea class="f" data-k="name" rows="2">${esc(f.name)}</textarea>`;else if(!(f.kind==='line'&&f.preset==='trace'))h+=`<label class="l">Nom</label><input class="f" data-k="name" value="${esc(f.name)}">`;
  if(f.kind==='picto'){h+=`${pdef(f.k).vest?'':`<label class="l">Pictogramme</label><select class="f" data-k="k">${[...PICTOS,...DB.custom].map(d=>`<option value="${d.k}"${d.k===f.k?' selected':''}>${esc(d.label)}</option>`).join('')}</select>`}
   ${pdef(f.k).vest?`<p class="note" style="margin-top:10px">Numéro attribué automatiquement : MP${esc(f.num??'')}${curP.features.some(x=>x.kind==='line'&&x.preset==='trace'&&!x.hidden)?' (ordre le long du tracé de course)':' (ordre de pose)'}.</p>`:''}
@@ -1302,7 +1317,7 @@ $('#lClose').addEventListener('click',()=>toggleLayout(false));
 $('#lFmt').addEventListener('change',e=>{const c=map.getCenter();curP.layout.fmt=e.target.value;$('#mapwrap').className=e.target.value;setPage();save();requestAnimationFrame(()=>{map.invalidateSize();map.setView(c,map.getZoom(),{animate:false});renderCart()})});
 $('#lTitle').addEventListener('input',e=>{curP.layout.title=e.target.value;save();renderCart()});
 $('#lPrint').addEventListener('click',()=>{setPage();doPrint('pr-plan')});
-function legend(fs=curP.features,vb=null){const m=new Map();fs.forEach(f=>{if(f.hidden||f.kind==='text')return;let k,lab,s;
+function legend(fs=curP.features,vb=null){const m=new Map();fs.forEach(f=>{if(f.hidden||f.kind==='text'||f.preset==='mesure')return;let k,lab,s;
  if(f.kind==='line'&&f.preset==='trace'&&secs(f)){const SS=secs(f),cd=cumD(f.lls),tt=cd[cd.length-1];SS.forEach((sc,i)=>{if(sc.d>=tt)return;if(vb){const pt=sliceD(f.lls,cd,sc.d,i<SS.length-1?Math.min(SS[i+1].d,tt):tt);if(!pt.some((p,j)=>vb.contains(p)||(j&&vb.contains([(p[0]+pt[j-1][0])/2,(p[1]+pt[j-1][1])/2]))))return}const kk='sec'+sc.n+sc.c,e=m.get(kk);e?e.n++:m.set(kk,{lab:'Parcours – '+sc.n,s:lineSym({color:sc.c,weight:f.style.weight,dash:f.style.dash},34,12),n:1,t:'line'})});return}
  if(f.kind==='picto'){const d=pdef(f.k);k='p'+d.k+(d.vest&&f.redflag?'r':'');lab=d.label+(d.vest&&f.redflag?' avec drapeau rouge':'');s=pictoHTML(d,f);if(d.vest)s=`<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1"><span style="width:5mm;height:5mm;display:block">${s}</span><span style="display:block;margin-top:.3mm;padding:0 1mm;border:.2mm solid ${f.redflag?'#9b0000':'#37474f'};border-radius:.6mm;background:${f.redflag?'#d50000':'#fff'};color:${f.redflag?'#fff':'#202124'};font:700 5.5pt Roboto,Arial">MP</span></span>`}
  else{const free=!f.preset||f.preset.endsWith('libre'),P=(f.kind==='line'?LINE:ZONE)[f.preset];k=f.kind+(free?f.id:f.preset);lab=free?(f.name||P?.label):P.label;s=f.kind==='line'?lineSym(f.style,34,12):zoneSym(f.style,30,16,f.kind==='circle')}
