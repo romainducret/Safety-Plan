@@ -1023,6 +1023,12 @@ function freeStyle(){return pre.freeKind==='zone'?ZONE[pre.zone].st:LINE[pre.lin
 function initFree(){const mw=$('#mapwrap'),c=map.getContainer();contG=L.layerGroup().addTo(map);
  const ED=['select','picto','line','text','zone','rect','circle'];let pend=null;
  const startStroke=(e,p0)=>{map.dragging.disable();try{c.setPointerCapture(e.pointerId)}catch(_){}const st=freeStyle();stroke={id:e.pointerId,px:[p0],line:L.polyline([map.containerPointToLatLng(p0)],{color:col(st.color),weight:Math.max(2,Math.min(+st.weight||3,8)),opacity:.8,interactive:false,pmIgnore:true}).addTo(map)}};
+ let tap=null;const TAPT=['measure','picto','text'];
+ mw.addEventListener('pointerdown',e=>{if(!TAPT.includes(tool)||e.pointerType!=='pen'||!curP||!c.contains(e.target)||e.target.closest('.leaflet-control,.leaflet-marker-icon,.leaflet-popup'))return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;tap={id:e.pointerId,p0:map.mouseEventToContainerPoint(e)};e.stopPropagation();e.preventDefault()},true);
+ addEventListener('pointerup',e=>{if(!tap||e.pointerId!==tap.id)return;const p=map.mouseEventToContainerPoint(e),t=tap;tap=null;if(p.distanceTo(t.p0)>20)return;
+  const ll=map.containerPointToLatLng(t.p0);noClickUntil=Date.now()+450;onMapClick({latlng:ll,originalEvent:e,_tap:1})},true);
+ addEventListener('pointercancel',e=>{if(tap&&e.pointerId===tap.id)tap=null},true);
  mw.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&ED.includes(tool)&&curP&&!stroke&&!$('#editor').classList.contains('lay')&&c.contains(e.target)&&!e.target.closest('.leaflet-control,.leaflet-marker-icon,.leaflet-popup')){
    penSeen=true;pend={id:e.pointerId,p0:map.mouseEventToContainerPoint(e)};e.stopPropagation();return}},true);
  addEventListener('pointermove',e=>{if(!pend||e.pointerId!==pend.id)return;const p=map.mouseEventToContainerPoint(e);if(p.distanceTo(pend.p0)<7)return;
@@ -1052,8 +1058,9 @@ let mA=null,mG=null;
 function mesLbl(a,b){return nf0.format(Math.round(L.latLng(a).distanceTo(b)))+' m'}
 function measureClick(ll){if(!mG)mG=L.layerGroup().addTo(map);if(!mA){mA=ll;mG.clearLayers();L.circleMarker(ll,{radius:5,color:'#202124',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(mG);hint();return}
  const f={id:uid(),kind:'line',preset:'mesure',style:clone(LINE.mesure.st),lls:[a2(mA),a2(ll)],note:'',lbl:false};f.name=nextName('Mesure',x=>x.preset==='mesure');mA=null;mG.clearLayers();
- curP.features.push(f);mkLayer(f);orderPaths();commit();setTool('select');select(f.id)}
-function onMapClick(e){if(!curP)return;if(tool==='measure')return measureClick(e.latlng);if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,e.latlng);return}if(tool==='picto')addPicto(e.latlng);else if(tool==='text')addText(e.latlng);else if(tool==='select'&&sel)deselect()}
+ curP.features.push(f);mkLayer(f);orderPaths();commit();setTool('select')}
+let noClickUntil=0;
+function onMapClick(e){if(!curP||(!e._tap&&Date.now()<noClickUntil))return;if(tool==='measure')return measureClick(e.latlng);if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,e.latlng);return}if(tool==='picto')addPicto(e.latlng);else if(tool==='text')addText(e.latlng);else if(tool==='select'&&sel)deselect()}
 function nextName(base,test){const n=curP.features.filter(test).length+1;return base+' '+n}
 function nextNum(){return curP.features.reduce((m,x)=>x.kind==='picto'&&pdef(x.k).vest&&+x.num>m?+x.num:m,0)+1}
 function addPicto(ll){const d=pdef(pre.picto),f={id:uid(),kind:'picto',k:d.k,ll:a2(ll),size:32,rot:0,lbl:!!d.lbl,note:''};if(d.vest){f.num=nextNum();f.shownum=true;f.name='MP'+f.num;curP.features.push(f);mkLayer(f);commit();return}
