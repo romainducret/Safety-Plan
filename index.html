@@ -310,6 +310,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 .leaflet-control-rotate a{width:36px!important;height:36px!important;line-height:36px!important}
 .secl{pointer-events:none}
 .kmm{pointer-events:none}
+.leaflet-interactive.hitl{cursor:pointer}
 .kmm span{position:absolute;transform:translate(-50%,-50%);color:#fff;font:700 10.5px/1 Roboto,Arial,sans-serif;padding:3px 6px;border-radius:9px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.35);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .secl span{position:absolute;transform:translate(-50%,-150%);color:#fff;font:700 11px Roboto,Arial,sans-serif;padding:1px 6px;border-radius:9px;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4);white-space:nowrap}
 .trr{display:grid;grid-template-columns:minmax(0,1fr) 104px 18px;gap:8px;align-items:center;margin-bottom:6px;font-size:13px}
@@ -913,7 +914,7 @@ function setTool(t){if(PM&&map)map.pm.disableDraw();if(GEO[t]&&!PM){toast('Outil
  if(t==='pan'){$('#side').classList.add('off')}
  if(GEO[t]){const z=t==='line',st=z?LINE[pre.line].st:ZONE[pre.zone].st,o=pathOpts({kind:z?'line':'poly',style:st});
   map.pm.enableDraw(GEO[t],{snappable:true,continueDrawing:false,finishOn:(t==='line'||t==='zone')?'dblclick':null,templineStyle:{color:st.color,weight:Math.max(2,st.weight)},hintlineStyle:{color:st.color,dashArray:'4,6',weight:2},pathOptions:o})}
- $('#editor').classList.toggle('mpan',t==='pan');hint();updDleg();if(tab==='lib')renderLib();else railUI()}
+ $('#editor').classList.toggle('mpan',t==='pan');drawArrows();hint();updDleg();if(tab==='lib')renderLib();else railUI()}
 function railUI(){const ed=['select','picto','line','zone','rect','circle','text'].includes(tool);$$('#rail [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tool||(b.dataset.t==='select'&&ed)));$$('#zseg [data-zs]').forEach(b=>b.classList.toggle('on',b.dataset.zs===(['rect','circle'].includes(tool)?tool:'zone')))}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;
  if(t==='settings')return openSettings();
@@ -954,7 +955,7 @@ function projAlong(lls,ll){if(ll&&ll.lat!=null)ll=[ll.lat,ll.lng];const k=Math.c
  for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,l=Math.sqrt(l2);let t=l2?((p.x-a.x)*dx+(p.y-a.y)*dy)/l2:0;t=Math.max(0,Math.min(1,t));
   const d=Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);if(d<bd){bd=d;ba=cum+t*l}cum+=l}return {a:ba,dist:bd}}
 function secColor(f,S,d){if(!S)return f.style.color;let c=S[0].c;for(const s of S)if(d>=s.d)c=s.c;return c}
-let secG=null,cutF=null;
+let secG=null,cutF=null,hitLs=[];
 function addCut(f,ll){if(ll&&ll.lat!=null)ll=[ll.lat,ll.lng];const pr=projAlong(f.lls,ll),c=map.getCenter(),mpp=40075016.686*Math.cos(c.lat*Math.PI/180)/Math.pow(2,map.getZoom()+8),tot=lenM(f.lls);
  if(pr.dist>Math.max(25,30*mpp))return toast('Cliquez plus près du parcours');const d=Math.round(pr.a);if(d<10||d>tot-10)return toast('Trop près du départ ou de l\'arrivée');
  if(!f.sec||f.sec.length<2)f.sec=[{d:0,c:col(f.style.color),n:'Secteur 1'}];if(f.sec.some(s=>Math.abs(s.d-d)<10))return toast('Une limite existe déjà à cet endroit');
@@ -962,6 +963,8 @@ function addCut(f,ll){if(ll&&ll.lat!=null)ll=[ll.lat,ll.lng];const pr=projAlong(
  commit();setTool('select');select(f.id);toast('Secteur ajouté')}
 function drawArrows(){if(!map||!curP)return;if(!arrG)arrG=L.layerGroup().addTo(map);if(!secG)secG=L.layerGroup().addTo(map);arrG.clearLayers();secG.clearLayers();const SM=L.Projection.SphericalMercator,z=map.getZoom();
  curP.features.forEach(f=>{if(f.kind!=='line'||f.preset!=='trace'||f.hidden||f.lls.length<2)return;const S=secs(f),c=cumD(f.lls),tot=c[c.length-1];
+  if(tool==='pan'||tool==='cut'||(tool==='select'&&sel!==f.id)){const hit=L.polyline(f.lls,{weight:30,opacity:0,color:'#000',interactive:true,bubblingMouseEvents:false,pmIgnore:true,className:'hitl'});
+   hit.on('click',ev=>{L.DomEvent.stop(ev);if(tool==='pan')return showInfo(f,ev.latlng);if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,ev.latlng);return}if(tool==='select'){if(sel===f.id&&f.snap&&f.wp)return addWp(f,ev.latlng);select(f.id)}});hitLs.push(hit)}
   if(S)S.forEach((s,i)=>{if(s.d>=tot)return;const d1=i<S.length-1?Math.min(S[i+1].d,tot):tot,part=sliceD(f.lls,c,s.d,d1);if(part.length<2)return;
    L.polyline(part,{color:col(s.c),weight:+f.style.weight||6,opacity:1,lineCap:'butt',lineJoin:'round',dashArray:f.style.dash||null,interactive:false,pmIgnore:true}).addTo(secG);
    L.marker(part[0],{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-500,icon:L.divIcon({className:'secl',iconSize:null,html:`<span style="background:${col(s.c)}">${esc(s.n.replace(/^Secteur\s*/i,'S'))}</span>`})}).addTo(arrG)});
@@ -971,7 +974,7 @@ function drawArrows(){if(!map||!curP)return;if(!arrG)arrG=L.layerGroup().addTo(m
   for(let i=1;i<f.lls.length;i++){const a=L.latLng(f.lls[i-1]),b=L.latLng(f.lls[i]),d=a.distanceTo(b);if(!d)continue;const pa=SM.project(a),pb=SM.project(b),ang=-Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI;
    while(next<=acc+d){const t=(next-acc)/d,ll=[a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t];
     const mk=L.marker(ll,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-1000,icon:L.divIcon({className:'arw',iconSize:[20,20],iconAnchor:[10,10],html:`<div style="transform:rotate(${(ang+bear()).toFixed(1)}deg)">${ARW(secColor(f,S,next))}</div>`})});mk._ang=ang;mk.addTo(arrG);next+=100}acc+=d}});
- updDleg()}
+ hitLs.forEach(h=>h.addTo(secG));hitLs=[]; updDleg()}
 function rebuildAll(){setTimeout(drawArrows);layers.forEach(l=>{l.pm&&l.pm.enabled&&l.pm.enabled()&&l.pm.disable()});fg.clearLayers();layers.clear();curP.features.forEach(mkLayer);if(sel){const s=sel;sel=null;if(getF(s))select(s)}}
 function orderPaths(){curP.features.forEach(f=>{const l=layers.get(f.id);if(l&&l.bringToFront&&map.hasLayer(l)&&!(l instanceof L.Marker))l.bringToFront()})}
 function refreshLayer(f){if(f.kind==='line')setTimeout(drawArrows);const o=layers.get(f.id);if(o){if(o.pm&&o.pm.enabled&&o.pm.enabled())o.pm.disable();if(o.pm&&o.pm.layerDragEnabled&&o.pm.layerDragEnabled())o.pm.disableLayerDrag();fg.removeLayer(o)}
@@ -992,8 +995,8 @@ function wpMarkers(f){f.wp.forEach((p,i)=>{const end=i===0||i===f.wp.length-1,m=
  m.on('contextmenu',ev=>{L.DomEvent.stop(ev);if(f.wp.length>2){f.wp.splice(i,1);routeSnap(f,true)}else toast('Un tracé garde au moins 2 points')})})}
 function addWp(f,ll){const p=[ll.lat,ll.lng],d=(a,b)=>L.latLng(a).distanceTo(b);let bi=1,bc=Infinity;
  for(let i=1;i<f.wp.length;i++){const c=d(f.wp[i-1],p)+d(p,f.wp[i])-d(f.wp[i-1],f.wp[i]);if(c<bc){bc=c;bi=i}}f.wp.splice(bi,0,a2(ll));routeSnap(f,true)}
-function select(id){if(sel===id){renderProps();return}deselect(true);sel=id;const f=getF(id);hiLite(f,layers.get(id));renderProps();markList();hint()}
-function deselect(silent){if(sel){const l=layers.get(sel);if(l){if(l.pm&&l.pm.enabled&&l.pm.enabled())l.pm.disable();if(l.pm&&l.pm.layerDragEnabled&&l.pm.layerDragEnabled())l.pm.disableLayerDrag();const e=l.getElement&&l.getElement();e&&e.classList.remove('sel')}}
+function select(id){if(sel===id){renderProps();return}deselect(true);sel=id;const f=getF(id);hiLite(f,layers.get(id));renderProps();markList();hint();if(f&&f.preset==='trace')drawArrows()}
+function deselect(silent){const wasTr=sel&&getF(sel)?.preset==='trace';if(wasTr)setTimeout(drawArrows);if(sel){const l=layers.get(sel);if(l){if(l.pm&&l.pm.enabled&&l.pm.enabled())l.pm.disable();if(l.pm&&l.pm.layerDragEnabled&&l.pm.layerDragEnabled())l.pm.disableLayerDrag();const e=l.getElement&&l.getElement();e&&e.classList.remove('sel')}}
  sel=null;moving=null;wpG&&wpG.clearLayers();if(!silent){renderProps();markList();hint()}}
 /* dessin à main levée */
 let stroke=null,penSeen=false,cont=null,contG=null,spacePan=false;
@@ -1141,7 +1144,7 @@ function trInfo(f){const i=f.info||{},sl=curD&&curD.type==='slalom';return `<lab
  <label class="trr"><span>Revêtement</span><select class="f" data-ti="revet" style="text-align:left">${['','Asphalte','Béton'].map(o=>`<option value="${o}"${(i.revet||'')===o?' selected':''}>${o||'—'}</option>`).join('')}</select><em></em></label>
  <label class="l" for="ti_etat">État de la surface</label><textarea class="f" id="ti_etat" data-ti="etat" rows="3" placeholder="Remarques sur l'état de la chaussée">${esc(i.etat||'')}</textarea>`}
 function mesHTML(f){if(f.kind==='line'&&f.preset==='trace'){const e=trEff(f),w=(k,lab)=>{const v=trVal(e,k),t=trFmt(k,v);return `<span>${lab}</span><b>${t==null?(k==='altA'||k==='altB'?(e.err?'indisponible':'calcul…'):'–'):t}${e.m[k]!=null?' ✎':''}</b>`};
-  return w('len','Longueur')+w('altA','Altitude départ')+w('altB','Altitude arrivée')+w('deniv','Dénivelé')+w('pente','Pente moyenne')+(e.wmin!=null||e.wmax!=null?w('wmin','Largeur minimum')+w('wmax','Largeur maximum'):'')+(()=>{const i=f.info||{},sl=curD&&curD.type==='slalom';let r='';if(i.chicanes!=null&&i.chicanes!=='')r+=`<span>Chicanes</span><b>${esc(i.chicanes)}</b>`;if(sl&&i.portes!=null&&i.portes!=='')r+=`<span>Portes</span><b>${esc(i.portes)}</b>`;if(i.revet)r+=`<span>Revêtement</span><b>${esc(i.revet)}</b>`;if(i.etat)r+=`<span>État de la surface</span><b style="white-space:pre-wrap;text-align:left">${esc(i.etat)}</b>`;return r})()}
+  return w('len','Longueur')+w('altA','Altitude départ')+w('altB','Altitude arrivée')+w('deniv','Dénivelé')+w('pente','Pente moyenne')+(e.wmin!=null||e.wmax!=null?w('wmin','Largeur minimum')+w('wmax','Largeur maximum'):'')+(()=>{const i=f.info||{},sl=curD&&curD.type==='slalom';let r='';if(i.chicanes!=null&&i.chicanes!=='')r+=`<span>Chicanes</span><b>${esc(i.chicanes)}</b>`;if(sl&&i.portes!=null&&i.portes!=='')r+=`<span>Portes</span><b>${esc(i.portes)}</b>`;if(i.revet)r+=`<span>Revêtement</span><b>${esc(i.revet)}</b>`;if(i.etat)r+=`<span>État de la surface</span><b style="white-space:pre-wrap">${esc(i.etat)}</b>`;return r})()}
  if(f.kind==='line'){const L1=lenM(f.lls);return `<span>Longueur</span><b>${fmtLen(L1)}</b><span>Points</span><b>${f.lls.length}</b>`}
  if(f.kind==='poly')return `<span>Surface</span><b>${fmtArea(areaM2(f.lls))}</b><span>Périmètre</span><b>${fmtLen(lenM([...f.lls,f.lls[0]]))}</b>`;
  if(f.kind==='circle')return `<span>Surface</span><b>${fmtArea(Math.PI*f.r*f.r)}</b><span>Diamètre</span><b>${fmtLen(2*f.r)}</b>`;
