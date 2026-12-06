@@ -977,7 +977,7 @@ function sideOf(f){if(!curP||!f.ll)return null;let best=null;const ll=f.ll;
   for(let i=1;i<T.length;i++){const a=T[i-1],b=T[i],dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,l=Math.sqrt(l2);let t=l2?((p.x-a.x)*dx+(p.y-a.y)*dy)/l2:0;t=Math.max(0,Math.min(1,t));
    const d=Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);if(l&&(!best||d<best.dist))best={dist:d,a:cum+t*l,cr:dx*(p.y-a.y)-dy*(p.x-a.x)};cum+=l}});
  if(!best)return null;return {side:best.dist<0.5?'Sur le tracé':best.cr>0?'Gauche':'Droite',dist:best.dist,a:best.a}}
-function sideHTML(f){const o=sideOf(f);return o?`<div class="mes"><span>Côté du parcours</span><b>${o.side}</b><span>Distance au tracé</span><b>${fmtLen(o.dist)}</b><span>Position depuis le départ</span><b>${fmtLen(o.a)}</b></div>`:''}
+function sideHTML(f){const o=sideOf(f);return o?`<div class="mes"><span>Côté du parcours</span><b>${o.side}</b><span>Position depuis le départ</span><b>≈ ${fmtLen(o.a)}</b></div>`:''}
 function secColor(f,S,d){if(!S)return f.style.color;let c=S[0].c;for(const s of S)if(d>=s.d)c=s.c;return c}
 let secG=null,cutF=null,hitLs=[];
 function addCut(f,ll){if(ll&&ll.lat!=null)ll=[ll.lat,ll.lng];const pr=projAlong(f.lls,ll),c=map.getCenter(),mpp=40075016.686*Math.cos(c.lat*Math.PI/180)/Math.pow(2,map.getZoom()+8),tot=lenM(f.lls);
