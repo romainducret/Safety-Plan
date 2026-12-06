@@ -944,7 +944,7 @@ function mkLayer(f){let l;
  else l.on('pm:edit pm:dragend',()=>{readGeom(f,l);commit();updMes()});
  if(!f.hidden)fg.addLayer(l);if(tool==='pan'&&l.dragging&&l instanceof L.Marker)l.dragging.disable();layers.set(f.id,l);return l}
 function readGeom(f,l){if(f.kind==='line'){const o=f.lls[0];f.lls=ll2a(l.getLatLngs());if(f.wp&&o){const dl=f.lls[0][0]-o[0],dg=f.lls[0][1]-o[1];f.wp=f.wp.map(p=>[+(p[0]+dl).toFixed(7),+(p[1]+dg).toFixed(7)])}}else if(f.kind==='poly'){let a=l.getLatLngs();while(Array.isArray(a[0]))a=a[0];f.lls=ll2a(a)}else if(f.kind==='circle'){f.ll=a2(l.getLatLng());f.r=Math.round(l.getRadius()*10)/10}}
-let arrG=null,rotT,SVGR=null;const bear=()=>map&&map.getBearing?(+map.getBearing()||0):0;const ARW=c=>`<svg viewBox="0 0 20 20" width="40" height="40" style="display:block"><path d="M3.5 3.2L17 10 3.5 16.8 6.6 10z" fill="${col(c)}" stroke="${col(c)}" stroke-width=".8" stroke-linejoin="round"/></svg>`;
+let arrG=null,rotT,SVGR=null;const bear=()=>map&&map.getBearing?(+map.getBearing()||0):0;const ARW=c=>`<svg viewBox="0 0 20 20" width="20" height="20" style="display:block"><path d="M3.5 3.2L17 10 3.5 16.8 6.6 10z" fill="${col(c)}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke"/></svg>`;
 const SECC=['#1565c0','#e53935','#2e7d32','#f9a825','#8e24aa','#ef6c00','#00838f'];
 function secs(f){return f.sec&&f.sec.length>1?f.sec.slice().sort((a,b)=>a.d-b.d):null}
 function cumD(lls){const c=[0];for(let i=1;i<lls.length;i++)c.push(c[i-1]+L.latLng(lls[i-1]).distanceTo(lls[i]));return c}
@@ -970,7 +970,7 @@ function drawArrows(){if(!map||!curP)return;if(!arrG)arrG=L.layerGroup().addTo(m
   if(z<15)return;let acc=0,next=50;
   for(let i=1;i<f.lls.length;i++){const a=L.latLng(f.lls[i-1]),b=L.latLng(f.lls[i]),d=a.distanceTo(b);if(!d)continue;const pa=SM.project(a),pb=SM.project(b),ang=-Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI;
    while(next<=acc+d){const t=(next-acc)/d,ll=[a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t];
-    const mk=L.marker(ll,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-1000,icon:L.divIcon({className:'arw',iconSize:[40,40],iconAnchor:[20,20],html:`<div style="transform:rotate(${(ang+bear()).toFixed(1)}deg)">${ARW(secColor(f,S,next))}</div>`})});mk._ang=ang;mk.addTo(arrG);next+=100}acc+=d}});
+    const mk=L.marker(ll,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-1000,icon:L.divIcon({className:'arw',iconSize:[20,20],iconAnchor:[10,10],html:`<div style="transform:rotate(${(ang+bear()).toFixed(1)}deg)">${ARW(secColor(f,S,next))}</div>`})});mk._ang=ang;mk.addTo(arrG);next+=100}acc+=d}});
  updDleg()}
 function rebuildAll(){setTimeout(drawArrows);layers.forEach(l=>{l.pm&&l.pm.enabled&&l.pm.enabled()&&l.pm.disable()});fg.clearLayers();layers.clear();curP.features.forEach(mkLayer);if(sel){const s=sel;sel=null;if(getF(s))select(s)}}
 function orderPaths(){curP.features.forEach(f=>{const l=layers.get(f.id);if(l&&l.bringToFront&&map.hasLayer(l)&&!(l instanceof L.Marker))l.bringToFront()})}
@@ -1291,7 +1291,7 @@ function legend(fs=curP.features,vb=null){const m=new Map();fs.forEach(f=>{if(f.
  if(f.kind==='picto'){const d=pdef(f.k);k='p'+d.k+(d.vest&&f.redflag?'r':'');lab=d.label+(d.vest&&f.redflag?' avec drapeau rouge':'');s=pictoHTML(d,f);if(d.vest)s=`<span style="display:inline-flex;flex-direction:column;align-items:center;line-height:1"><span style="width:5mm;height:5mm;display:block">${s}</span><span style="display:block;margin-top:.3mm;padding:0 1mm;border:.2mm solid ${f.redflag?'#9b0000':'#37474f'};border-radius:.6mm;background:${f.redflag?'#d50000':'#fff'};color:${f.redflag?'#fff':'#202124'};font:700 5.5pt Roboto,Arial">MP</span></span>`}
  else{const free=!f.preset||f.preset.endsWith('libre'),P=(f.kind==='line'?LINE:ZONE)[f.preset];k=f.kind+(free?f.id:f.preset);lab=free?(f.name||P?.label):P.label;s=f.kind==='line'?lineSym(f.style,34,12):zoneSym(f.style,30,16,f.kind==='circle')}
  const e=m.get(k);e?e.n++:m.set(k,{lab,s,n:1,t:f.kind})});
- if(!vb){const trc=fs.find(f=>f.kind==='line'&&f.preset==='trace'&&!f.hidden);if(trc){const c=col(trc.style.color);m.set('arw',{lab:'Sens de course',s:`<svg width="34" height="14" viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M11 1L24 7 11 13 13.8 7z" fill="${c}"/></svg>`,n:1,t:'line'})}}
+ if(!vb){const trc=fs.find(f=>f.kind==='line'&&f.preset==='trace'&&!f.hidden);if(trc){const c=col(trc.style.color);m.set('arw',{lab:'Sens de course',s:`<svg width="34" height="14" viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="${c}" stroke-width="5" stroke-linecap="round"/><path d="M11 1L24 7 11 13 13.8 7z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"/></svg>`,n:1,t:'line'})}}
  const o={picto:0,poly:1,circle:1,line:2};return [...m.values()].sort((a,b)=>o[a.t]-o[b.t])}
 function visibleFs(){const b=map.getBounds();return curP.features.filter(f=>{if(f.hidden)return false;if(f.ll&&f.kind!=='circle')return b.contains(f.ll);
  if(f.kind==='circle')return b.intersects(L.latLng(f.ll).toBounds(2*(+f.r||1)));const l=f.lls||[];if(l.some(p=>b.contains(p)))return true;
