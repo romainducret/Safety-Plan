@@ -611,7 +611,7 @@ document.addEventListener('click',e=>{if(e.target.closest('.sv')&&syncS==='err')
 let svT,syncErr='',prefSig='';function writeLocal(){try{const sg=JSON.stringify([DB.custom,DB.prefs]);if(prefSig&&sg!==prefSig)DB.prefsAt=Date.now();prefSig=sg;DB.savedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(DB));setSv('ok')}catch(e){setSv('err')}}
 function save(){setSv('…');clearTimeout(svT);svT=setTimeout(()=>{writeLocal();schedSync()},300)}
 const getD=id=>DB.dossiers.find(d=>d.id===id);
-const defBase=()=>['osm','osmhyb','swiss','swissimage'].includes(DB.prefs.base)?DB.prefs.base:'swissimage';
+const defBase=()=>['osm','osmhyb'].includes(DB.prefs.base)?DB.prefs.base:'osmhyb';
 function newPlan(nom,from){return{id:uid(),nom:nom||'Plan',base:from?.base||defBase(),ov:[],center:from?.center||[46.8,8.2],zoom:from?.zoom||8,features:[],created:now(),updated:now()}}
 function newDossier(o){return Object.assign({id:uid(),nom:'',type:'cote',date:'',dateFin:'',lieu:'',dep:'',route:'',organisateur:'',visa:'',longueur:'',denivele:'',manches:'',engages:'',horaires:'',notes:'',contacts:{},plans:[],created:now(),updated:now()},o)}
 if(first){const d=newDossier({nom:'Exemple – Course de côte (à adapter)',type:'cote',notes:'Dossier d\'exemple : renseignez les informations de votre épreuve ou supprimez-le.'});
@@ -850,12 +850,10 @@ const wmts=(layer,fmt,style='normal')=>`https://data.geopf.fr/wmts?SERVICE=WMTS&
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/',FILE=location.protocol==='file:',LBL='https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png';
 const BASES={
  osm:{label:'OpenStreetMap',short:'OpenStreetMap',sub:'Plan standard',sat:0,url:FILE?'https://tile.openstreetmap.de/{z}/{x}/{y}.png':'https://tile.openstreetmap.org/{z}/{x}/{y}.png',o:{maxNativeZoom:FILE?18:19,attribution:'© contributeurs OpenStreetMap'}},
- osmhyb:{label:'OpenStreetMap Hybride',short:'OSM Hybride',sub:'Image satellite avec les noms de rues et de lieux OpenStreetMap',sat:1,url:ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',o:{attribution:'Imagerie © Esri, Maxar · Libellés © OpenStreetMap © CARTO'},
-  mk:()=>L.featureGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:1}),L.tileLayer(LBL,{maxNativeZoom:20,maxZoom:21,subdomains:'abcd',zIndex:2})])},
- swiss:{label:'Carte nationale suisse',short:'Carte nationale',sub:'swisstopo, relief et chemins (Suisse)',sat:0,url:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',o:{maxNativeZoom:18,bounds:[[45.75,5.85],[47.88,10.55]],attribution:'© swisstopo'}},
- swissimage:{label:'SWISSIMAGE',short:'SWISSIMAGE',sub:'Orthophoto swisstopo, 10 à 25 cm (Suisse)',sat:1,url:'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg',o:{maxNativeZoom:19,bounds:[[45.75,5.85],[47.88,10.55]],attribution:'© swisstopo'}}};
+ osmhyb:{label:'OpenStreetMap Hybride',short:'OSM Hybride',sub:'Image satellite avec routes et noms de lieux',sat:1,url:ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',o:{attribution:'Imagerie et libellés © Esri, Maxar, HERE, Garmin, contributeurs OpenStreetMap'},
+  mk:()=>L.featureGroup([L.tileLayer(ESRI+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:1}),L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:2}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:3})])}};
 const OVS={
- labels:{label:'Noms de rues et de lieux',sub:'À superposer à SWISSIMAGE',mk:()=>L.tileLayer(LBL,{maxNativeZoom:20,maxZoom:21,subdomains:'abcd',zIndex:5,attribution:'Libellés © OpenStreetMap © CARTO'})},
+ labels:{label:'Noms de rues et de lieux',sub:'Routes et noms de lieux (Esri)',mk:()=>L.featureGroup([L.tileLayer(ESRI+'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:5}),L.tileLayer(ESRI+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:19,maxZoom:21,zIndex:6})])},
  cadastre:{label:'Parcelles cadastrales',sub:'IGN, France, à partir du zoom 14',mk:()=>L.tileLayer(wmts('CADASTRALPARCELS.PARCELLAIRE_EXPRESS','image/png','PCI vecteur'),{maxNativeZoom:19,maxZoom:21,minZoom:14,zIndex:4,attribution:'Cadastre © IGN'})}};
 
 /* ---------- éditeur ---------- */
@@ -893,7 +891,7 @@ $('#pName').addEventListener('input',e=>{curP.nom=e.target.value;$('#ePlan').sel
 function onMove(){if(!curP||!map)return;const c=map.getCenter();curP.center=[+c.lat.toFixed(6),+c.lng.toFixed(6)];curP.zoom=map.getZoom();save();
  $('#sZoom').textContent=map.getZoom();$('#sCoord').textContent=`${c.lat.toFixed(5)}°, ${c.lng.toFixed(5)}°`;const sd='1:'+nf0.format(scaleDen());$('#sScale').textContent='≈ '+sd;$('#lScale').textContent='Échelle à l\'impression ≈ '+sd;baseThumb();renderCart();updDleg()}
 function scaleDen(){const c=map.getCenter(),mpp=40075016.686*Math.cos(c.lat*Math.PI/180)/Math.pow(2,map.getZoom()+8),v=mpp/0.000264583;const m=Math.pow(10,Math.floor(Math.log10(v))-1);return Math.round(v/m)*m}
-const ORDER=['osm','osmhyb','swiss','swissimage'],failed=new Set();
+const ORDER=['osm','osmhyb'],failed=new Set();
 function mapAlert(on){const a=$('#malert');a.hidden=!on;if(on)a.innerHTML=`<b>Aucun fond de carte ne se charge</b>Les tuiles cartographiques ne parviennent pas jusqu'à la page.<p>• Si vous regardez le fichier dans l'aperçu de Claude : téléchargez-le, puis ouvrez-le par double-clic dans Chrome, Edge ou Firefox (l'aperçu bloque les cartes).</p><p>• Sinon, vérifiez la connexion Internet, ou un pare-feu / proxy d'entreprise qui bloquerait les serveurs de cartes.</p><button class="btn" id="mRetry">Réessayer</button>`}
 $('#malert').addEventListener('click',e=>{if(e.target.id==='mRetry'){failed.clear();mapAlert(false);setBase(ORDER[0])}});
 function setBase(k,store=true,auto){if(!BASES[k])k=defBase();if(!auto){failed.clear();mapAlert(false)}const b=BASES[k];if(baseL)map.removeLayer(baseL);
