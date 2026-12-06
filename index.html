@@ -292,7 +292,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 .malert b{display:block;font-size:16px;font-weight:500;margin-bottom:6px}
 .malert p{margin:6px 0 0;color:var(--mut)}
 .malert .btn{margin-top:12px}
-.basebtn{position:absolute;left:12px;bottom:40px;z-index:900;width:76px;height:76px;border-radius:8px;border:2px solid #fff;box-shadow:var(--sh);cursor:pointer;background:#5f6368 center/cover;color:#fff;font-size:11px;font-weight:500;display:flex;align-items:flex-end;justify-content:center;padding:0 0 5px;text-shadow:0 1px 3px #000}
+.basebtn{position:absolute;left:12px;bottom:calc(40px + env(safe-area-inset-bottom));z-index:900;width:76px;height:76px;border-radius:8px;border:2px solid #fff;box-shadow:var(--sh);cursor:pointer;background:#5f6368 center/cover;color:#fff;font-size:11px;font-weight:500;display:flex;align-items:flex-end;justify-content:center;padding:0 0 5px;text-shadow:0 1px 3px #000}
 .basebtn::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(0,0,0,.55));border-radius:6px}
 .basebtn span{position:relative}
 #editor:not(.lay) .leaflet-control-scale{display:none}
@@ -477,6 +477,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
       </div>
       <div id="mapwrap" class="A4L"><div id="map"></div><aside id="cart"></aside></div>
       <div class="hint" id="hint"></div>
+      <button class="basebtn" id="baseBtn" title="Changer de fond de carte"><span id="baseBtnL">Hybride</span></button>
       <div class="dleg" id="dleg" hidden><ul id="dlul"></ul></div>
       <div class="malert" id="malert" hidden></div>
       <footer class="status"><span>Centre <b id="sCoord">–</b></span><span>Zoom <b id="sZoom">–</b></span><span>Échelle <b id="sScale">–</b></span><span id="sBase"></span></footer>
@@ -740,16 +741,14 @@ $('#hUser').addEventListener('click',()=>{const u=DB.prefs.user||{},ini=(((u.pre
  onOk:m=>{const fd=new FormData(m),o={};UF.forEach(([k])=>o[k]=(fd.get(k)||'').trim());DB.prefs.user=o;save();renderUser();toast('Profil enregistré')}})});
 renderUser();
 function openSettings(){const cur=defBase();
- modal({title:'Paramètres',ok:'Enregistrer',html:`<label class="l" style="margin-top:4px">Fond de carte</label>
- ${Object.entries(BASES).map(([k,b])=>`<label class="opt"><input type="radio" name="base" value="${k}"${k===cur?' checked':''}><span>${b.label}<small>${b.sub}</small></span></label>`).join('')}
- <label class="l" style="margin-top:16px">Tracé des lignes</label><label class="ck" style="margin-top:4px"><input type="checkbox" name="snap"${DB.prefs.snap!==false?' checked':''}> Suivre automatiquement la route (parcours)</label>
+ modal({title:'Paramètres',ok:'Enregistrer',html:`<label class="l" style="margin-top:4px">Tracé des lignes</label><label class="ck" style="margin-top:4px"><input type="checkbox" name="snap"${DB.prefs.snap!==false?' checked':''}> Suivre automatiquement la route (parcours)</label>
  <label class="l" style="margin-top:16px">Stylet et écran tactile</label><label class="ck" style="margin-top:4px"><input type="checkbox" name="penOnly"${DB.prefs.penOnly?' checked':''}> Réserver le dessin au stylet : le doigt déplace la carte</label>
  <p class="note">Sans cette option, le doigt dessine aussi, jusqu'à ce qu'un stylet soit détecté.</p>
  <label class="l" style="margin-top:16px">Stockage en ligne (Supabase)</label><input class="f" name="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc((DB.cloud||{}).url||'')}" aria-label="Adresse du projet Supabase">
  <input class="f" name="sbKey" placeholder="Clé publique (anon ou publishable)" value="${esc((DB.cloud||{}).key||'')}" style="margin-top:6px" aria-label="Clé publique Supabase">
  <p class="note">La connexion à votre compte se fait ensuite dans « Mon compte ».</p>`,
- onOk:m=>{const fd=new FormData(m),b=fd.get('base'),cu=(fd.get('sbUrl')||'').trim().replace(/\/+$/,''),ck=(fd.get('sbKey')||'').trim(),cc=DB.cloud||{};if(cu!==(cc.url||'')||ck!==(cc.key||'')){DB.cloud={url:cu,key:ck};setTimeout(sbInit)}DB.prefs.base=b;DB.prefs.snap=!!fd.get('snap');DB.prefs.penOnly=!!fd.get('penOnly');const st=$('#snapTg');if(st)st.checked=DB.prefs.snap;
-  save();if(map&&curP&&$('#editor').classList.contains('on')&&b!==curP.base)setBase(b);toast('Paramètres enregistrés');hint()}})}
+ onOk:m=>{const fd=new FormData(m),b=fd.get('base'),cu=(fd.get('sbUrl')||'').trim().replace(/\/+$/,''),ck=(fd.get('sbKey')||'').trim(),cc=DB.cloud||{};if(cu!==(cc.url||'')||ck!==(cc.key||'')){DB.cloud={url:cu,key:ck};setTimeout(sbInit)}DB.prefs.snap=!!fd.get('snap');DB.prefs.penOnly=!!fd.get('penOnly');const st=$('#snapTg');if(st)st.checked=DB.prefs.snap;
+  save();toast('Paramètres enregistrés');hint()}})}
 $('#hSet').addEventListener('click',openSettings);
 
 /* ---------- dossier ---------- */
@@ -902,7 +901,8 @@ function setBase(k,store=true,auto){if(!BASES[k])k=defBase();if(!auto){failed.cl
  curP.base=k;if(b.sat)curP.lastSat=k;else curP.lastPlan=k;if(store){curP.updated=now();save()}$('#sBase').textContent='Fond : '+b.label;baseThumb();renderMapTab();renderCart()}
 function setOv(k,on,store=true){if(on&&!ovL[k]){ovL[k]=OVS[k].mk().addTo(map)}else if(!on&&ovL[k]){map.removeLayer(ovL[k]);delete ovL[k]}
  curP.ov=Object.keys(ovL);if(store){save();renderMapTab()}}
-function baseThumb(){if(!map||!curP||!$('#baseBtn'))return;const isSat=BASES[curP.base]?.sat,k=isSat?(BASES[curP.lastPlan]?curP.lastPlan:'osm'):(BASES[curP.lastSat]?curP.lastSat:'osmhyb'),b=BASES[k],z=Math.max(3,Math.min(17,map.getZoom()-2)),c=map.getCenter(),n=2**z;
+$('#baseBtn').addEventListener('click',e=>{const k=e.currentTarget.dataset.k;if(!k)return;DB.prefs.base=k;setBase(k)});
+function baseThumb(){if(!map||!curP||!$('#baseBtn'))return;const k=curP.base==='osm'?'osmhyb':'osm',b=BASES[k],z=Math.max(3,Math.min(17,map.getZoom()-2)),c=map.getCenter(),n=2**z;
  const x=Math.floor((c.lng+180)/360*n),la=c.lat*Math.PI/180,y=Math.floor((1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*n);
  $('#baseBtn').style.backgroundImage=`url("${b.url.replace('{s}','a').replace('{r}','').replace('{z}',z).replace('{x}',x).replace('{y}',y)}")`;$('#baseBtnL').textContent=b.short;$('#baseBtn').dataset.k=k}
 
