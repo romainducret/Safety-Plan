@@ -532,6 +532,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.17.0/dist/leaflet-geoman.js"></script>
 <script>
 {
@@ -596,8 +597,11 @@ try{const t=localStorage.getItem(KEY);if(t)DB=JSON.parse(t);else first=true}catc
 DB.dossiers=DB.dossiers||[];DB.custom=DB.custom||[];DB.prefs=DB.prefs||{vest:'#ff6d00'};
 DB.dossiers.forEach(d=>(d.plans||[]).forEach(p=>(p.features||[]).forEach(f=>{if(f.kind==='picto'&&f.k==='drapeau'){f.k='commissaire';f.redflag=true;f.shownum=false}})));
 function svTxt(){const t=DB.savedAt;if(!t)return 'Enregistré';const d=new Date(t),h=d.toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'});return new Date().toDateString()===d.toDateString()?'Enregistré à '+h:'Enregistré le '+d.toLocaleDateString('fr-CH',{day:'numeric',month:'short'})+' à '+h}
-function setSv(s){$$('.sv').forEach(e=>{e.classList.toggle('err',s==='err');e.innerHTML=s==='ok'?ic('check')+svTxt():s==='err'?'Espace de stockage plein – exportez une sauvegarde':'Enregistrement…'})}
-let svT;function save(){setSv('…');clearTimeout(svT);svT=setTimeout(()=>{try{DB.savedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(DB));setSv('ok')}catch(e){setSv('err')}},300)}
+let svS='ok',syncS='off';const SYNCT={busy:' · synchronisation…',ok:' · en ligne',offline:' · hors ligne, synchronisation en attente',err:' · erreur de synchronisation',out:' · non connecté'};
+function setSv(s){if(s)svS=s;$$('.sv').forEach(e=>{e.classList.toggle('err',svS==='err'||syncS==='err');e.innerHTML=(svS==='ok'?ic('check')+svTxt():svS==='err'?'Espace de stockage plein – exportez une sauvegarde':'Enregistrement…')+(SYNCT[syncS]||'');e.title=syncS==='err'&&syncErr?'Erreur : '+syncErr:''})}
+function setSync(s,e){syncS=s;syncErr=e?String(e.message||e):'';setSv()}
+let svT,syncErr='',prefSig='';function writeLocal(){try{const sg=JSON.stringify([DB.custom,DB.prefs]);if(prefSig&&sg!==prefSig)DB.prefsAt=Date.now();prefSig=sg;DB.savedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(DB));setSv('ok')}catch(e){setSv('err')}}
+function save(){setSv('…');clearTimeout(svT);svT=setTimeout(()=>{writeLocal();schedSync()},300)}
 const getD=id=>DB.dossiers.find(d=>d.id===id);
 const defBase=()=>['osm','osmhyb','swiss','swissimage'].includes(DB.prefs.base)?DB.prefs.base:'swissimage';
 function newPlan(nom,from){return{id:uid(),nom:nom||'Plan',base:from?.base||defBase(),ov:[],center:from?.center||[46.8,8.2],zoom:from?.zoom||8,features:[],created:now(),updated:now()}}
@@ -691,7 +695,7 @@ $('#hSort').addEventListener('change',renderHome);
 $('#hChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;hf=b.dataset.f;$$('.chip',$('#hChips')).forEach(c=>c.classList.toggle('on',c===b));renderHome()});
 $('#hgrid').addEventListener('click',e=>{if(e.target.closest('#hNew2'))return newDossierDlg();const c=e.target.closest('.card[data-id]');if(!c)return;const d=getD(c.dataset.id),a=e.target.closest('[data-a]')?.dataset.a;
  if(a==='logo'){pickLogo(d,()=>{renderHome()});return}if(a==='dup'){dupDossier(d);return}if(a==='exp'){exportDossier(d);return}
- if(a==='del'){confirmBox('Supprimer le dossier ?',`« ${esc(d.nom||'Sans titre')} » et ses ${d.plans.length} plan(s) seront supprimés définitivement de ce navigateur.`,'Supprimer',()=>{DB.dossiers=DB.dossiers.filter(x=>x!==d);save();renderHome()});return}
+ if(a==='del'){confirmBox('Supprimer le dossier ?',`« ${esc(d.nom||'Sans titre')} » et ses ${d.plans.length} plan(s) seront supprimés définitivement de ce navigateur.`,'Supprimer',()=>{DB.dossiers=DB.dossiers.filter(x=>x!==d);(DB.tomb=DB.tomb||{})[d.id]=now();save();renderHome()});return}
  go('d-'+d.id)});
 $('#hgrid').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.card[data-id]'))go('d-'+e.target.dataset.id)});
 function newDossierDlg(){modal({title:'Nouveau dossier de sécurité',ok:'Créer le dossier',html:`
@@ -705,10 +709,26 @@ const uName=()=>{const u=DB.prefs.user||{};return [u.prenom,u.nom].filter(Boolea
 function renderUser(){const u=DB.prefs.user||{},n=uName(),ini=((u.prenom||'')[0]||'')+((u.nom||'')[0]||'');const b=$('#hUser');
  b.innerHTML=ini?esc(ini.toUpperCase()):ic('user');b.title=n?`Mon compte – ${n}`:'Mon compte'}
 const UF=[['prenom','Prénom'],['nom','Nom'],['fonction','Fonction','ex. Responsable sécurité'],['organisation','Organisation / ASA'],['licence','N° de licence'],['email','E-mail','','email'],['tel','Téléphone','','tel']];
+function cloudHTML(){if(!DB.cloud||!DB.cloud.url)return '<p class="note" style="margin:0">Le stockage en ligne n\'est pas configuré. Renseignez l\'adresse et la clé de votre projet Supabase dans les Paramètres (roue crantée).</p>';
+ if(!window.supabase)return '<p class="note" style="margin:0">Le module de stockage en ligne n\'a pas pu être chargé (connexion Internet ?).</p>';
+ if(!sbUser)return `<div class="two"><div><label class="l" for="au_mail">E-mail</label><input class="f" id="au_mail" type="email" autocomplete="username"></div><div><label class="l" for="au_pw">Mot de passe</label><input class="f" id="au_pw" type="password" autocomplete="current-password"></div></div>
+  <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn pri" type="button" data-au="in">Se connecter</button><button class="btn" type="button" data-au="up">Créer un compte</button><button class="btn" type="button" data-au="reset" style="border:0">Mot de passe oublié</button></div><p class="note" id="au_msg"></p>`;
+ return `<div class="mes" style="margin-top:0"><span>Connecté</span><b>${esc(sbUser.email||'')}</b><span>Dossiers en ligne</span><b>${DB.dossiers.length}</b><span>Synchronisation</span><b>${lastSync?new Date(lastSync).toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'}):'–'}</b></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" type="button" data-au="sync">Synchroniser maintenant</button><button class="btn dng" type="button" data-au="out">Se déconnecter</button></div><p class="note" id="au_msg"></p>`}
+$('#mdl').addEventListener('click',async e=>{const b=e.target.closest('[data-au]');if(!b||!sb)return;const a=b.dataset.au,msg=t=>{const m=$('#au_msg');if(m)m.textContent=t},em=($('#au_mail')||{}).value?.trim(),pw=($('#au_pw')||{}).value;
+ const redo=()=>{const c=$('#cloudBox');if(c)c.innerHTML=cloudHTML()};b.disabled=true;
+ try{if(a==='in'){if(!em||!pw)return msg('Saisissez votre e-mail et votre mot de passe.');const {error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;redo()}
+  else if(a==='up'){if(!em||!pw||pw.length<6)return msg('Saisissez un e-mail et un mot de passe d\'au moins 6 caractères.');const {data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+   if(!data.session)msg('Compte créé. Ouvrez l\'e-mail de confirmation reçu, puis revenez vous connecter ici.');else redo()}
+  else if(a==='reset'){if(!em)return msg('Saisissez d\'abord votre e-mail.');const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});if(error)throw error;msg('Un e-mail de réinitialisation vous a été envoyé.')}
+  else if(a==='sync'){await syncNow();redo();msg(syncS==='ok'?'Synchronisation terminée.':'La synchronisation a échoué : '+syncErr)}
+  else if(a==='out'){await sb.auth.signOut();redo()}}
+ catch(er){msg(authMsg(er))}finally{b.disabled=false}});
+function authMsg(e){const m=String(e&&e.message||e);if(/invalid login/i.test(m))return 'E-mail ou mot de passe incorrect.';if(/not confirmed/i.test(m))return 'Adresse e-mail pas encore confirmée : ouvrez l\'e-mail de confirmation.';if(/already registered/i.test(m))return 'Un compte existe déjà avec cet e-mail : connectez-vous.';if(/fetch|network/i.test(m))return 'Serveur injoignable : vérifiez la connexion et l\'adresse du projet.';return 'Erreur : '+m}
 $('#hUser').addEventListener('click',()=>{const u=DB.prefs.user||{},ini=(((u.prenom||'')[0]||'')+((u.nom||'')[0]||'')).toUpperCase();
  modal({title:'Mon compte',ok:'Enregistrer',html:`<div class="ubox"><span class="avatar">${ini?esc(ini):ic('user')}</span><div><b style="font-weight:500;font-size:16px">${esc(uName()||'Profil non renseigné')}</b><div class="meta">${esc([u.fonction,u.organisation].filter(Boolean).join(' · ')||'Vos coordonnées apparaîtront sur les plans et la synthèse.')}</div></div></div>
  <div class="two">${UF.map(([k,l,ph,t])=>`<div class="${k==='organisation'?'w':''}"><label class="l" for="u_${k}">${l}</label><input class="f" id="u_${k}" name="${k}" type="${t||'text'}" placeholder="${esc(ph||'')}" value="${esc(u[k])}"></div>`).join('')}</div>
- <p class="note">Profil enregistré dans ce navigateur uniquement : il sert à signer les plans et la synthèse (« établi par »). Il n'y a pas de connexion à un serveur.</p>`,
+ <p class="note">Ces coordonnées signent les plans et la synthèse (« établi par »).</p><label class="l" style="margin-top:16px">Compte en ligne</label><div id="cloudBox">${cloudHTML()}</div>`,
  onOk:m=>{const fd=new FormData(m),o={};UF.forEach(([k])=>o[k]=(fd.get(k)||'').trim());DB.prefs.user=o;save();renderUser();toast('Profil enregistré')}})});
 renderUser();
 function openSettings(){const cur=defBase();
@@ -716,8 +736,11 @@ function openSettings(){const cur=defBase();
  ${Object.entries(BASES).map(([k,b])=>`<label class="opt"><input type="radio" name="base" value="${k}"${k===cur?' checked':''}><span>${b.label}<small>${b.sub}</small></span></label>`).join('')}
  <label class="l" style="margin-top:16px">Tracé des lignes</label><label class="ck" style="margin-top:4px"><input type="checkbox" name="snap"${DB.prefs.snap!==false?' checked':''}> Suivre automatiquement la route (parcours)</label>
  <label class="l" style="margin-top:16px">Stylet et écran tactile</label><label class="ck" style="margin-top:4px"><input type="checkbox" name="penOnly"${DB.prefs.penOnly?' checked':''}> Réserver le dessin au stylet : le doigt déplace la carte</label>
- <p class="note">Sans cette option, le doigt dessine aussi, jusqu'à ce qu'un stylet soit détecté.</p>`,
- onOk:m=>{const fd=new FormData(m),b=fd.get('base');DB.prefs.base=b;DB.prefs.snap=!!fd.get('snap');DB.prefs.penOnly=!!fd.get('penOnly');const st=$('#snapTg');if(st)st.checked=DB.prefs.snap;
+ <p class="note">Sans cette option, le doigt dessine aussi, jusqu'à ce qu'un stylet soit détecté.</p>
+ <label class="l" style="margin-top:16px">Stockage en ligne (Supabase)</label><input class="f" name="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc((DB.cloud||{}).url||'')}" aria-label="Adresse du projet Supabase">
+ <input class="f" name="sbKey" placeholder="Clé publique (anon ou publishable)" value="${esc((DB.cloud||{}).key||'')}" style="margin-top:6px" aria-label="Clé publique Supabase">
+ <p class="note">La connexion à votre compte se fait ensuite dans « Mon compte ».</p>`,
+ onOk:m=>{const fd=new FormData(m),b=fd.get('base'),cu=(fd.get('sbUrl')||'').trim().replace(/\/+$/,''),ck=(fd.get('sbKey')||'').trim(),cc=DB.cloud||{};if(cu!==(cc.url||'')||ck!==(cc.key||'')){DB.cloud={url:cu,key:ck};setTimeout(sbInit)}DB.prefs.base=b;DB.prefs.snap=!!fd.get('snap');DB.prefs.penOnly=!!fd.get('penOnly');const st=$('#snapTg');if(st)st.checked=DB.prefs.snap;
   save();if(map&&curP&&$('#editor').classList.contains('on')&&b!==curP.base)setBase(b);toast('Paramètres enregistrés');hint()}})}
 $('#hSet').addEventListener('click',openSettings);
 
@@ -1281,7 +1304,39 @@ function renderCart(){if(!curP||!$('#editor').classList.contains('lay'))return;c
  <div style="margin-top:2.5mm"><div class="k">Visa / validation</div><div class="visa"></div></div>
  <div class="ft" style="margin-top:2mm">Fond : ${esc(b.o.attribution)}${Object.keys(ovL).length?' · '+Object.keys(ovL).map(k=>OVS[k].label).join(', '):''}<br>Plan établi le ${new Date().toLocaleDateString('fr-FR')}${uName()?' par '+esc(uName()):''}</div></div>`}
 
-route();setSv('ok');
+/* ---------- synchronisation en ligne ---------- */
+DB.tomb=DB.tomb||{};DB.sync=DB.sync||{};let sb=null,sbUser=null,syncBusy=false,syncAgain=false,lastSync=null,syncT;
+function sbInit(){sb=null;sbUser=null;const c=DB.cloud||{};if(!c.url||!c.key){setSync('off');return}if(!window.supabase){setSync('err','module non chargé');return}
+ try{sb=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'safetyplan-auth'}})}catch(e){sb=null;setSync('err',e);return}
+ setSync('out');sb.auth.onAuthStateChange((ev,ses)=>{const u=ses&&ses.user||null;sbUser=u;if(!u){setSync('out');return}
+  if(DB.syncUser&&DB.syncUser!==u.id){DB.dossiers=[];DB.sync={};DB.tomb={};toast('Autre compte : les dossiers de cet appareil sont remplacés par ceux du compte connecté')}
+  DB.syncUser=u.id;setTimeout(syncNow,50)})}
+function schedSync(){if(!sb||!sbUser)return;clearTimeout(syncT);syncT=setTimeout(syncNow,3000)}
+const rowOf=d=>({id:d.id,data:d,deleted:false,updated_at:new Date(d.updated||Date.now()).toISOString()});
+async function syncNow(){if(!sb||!sbUser)return;if(syncBusy){syncAgain=true;return}syncBusy=true;setSync('busy');
+ try{const {data:rows,error}=await sb.from('dossiers').select('id,data,updated_at,deleted');if(error)throw error;
+  const rem=new Map(rows.map(r=>[r.id,r])),up=[],conf=[];let changed=false;const ed=$('#editor').classList.contains('on');
+  for(const r of rows){if(r.id==='_settings')continue;const rt=Date.parse(r.updated_at)||0,loc=getD(r.id),lt=loc?loc.updated||0:0,known=DB.sync[r.id]||0,tb=DB.tomb[r.id]||0;
+   if(r.deleted){if(loc&&lt>rt)up.push(rowOf(loc));else{if(loc){DB.dossiers=DB.dossiers.filter(d=>d!==loc);changed=true}delete DB.tomb[r.id];DB.sync[r.id]=rt}continue}
+   if(tb>rt){up.push({id:r.id,data:{},deleted:true,updated_at:new Date(tb).toISOString()});continue}
+   if(!loc){if(!tb){DB.dossiers.push(newDossier(r.data));DB.sync[r.id]=rt;changed=true}continue}
+   if(rt>lt){if(ed&&curD===loc)continue;if(known&&lt>known)conf.push(loc.nom||'Sans titre');const nd=newDossier(r.data);DB.dossiers[DB.dossiers.indexOf(loc)]=nd;if(curD===loc)curD=nd;DB.sync[r.id]=rt;changed=true}
+   else if(lt>rt)up.push(rowOf(loc));else DB.sync[r.id]=rt}
+  for(const d of DB.dossiers)if(!rem.has(d.id))up.push(rowOf(d));
+  for(const [id,t] of Object.entries(DB.tomb))if(!rem.has(id)&&!up.some(x=>x.id===id))up.push({id,data:{},deleted:true,updated_at:new Date(t).toISOString()});
+  const sr=rem.get('_settings'),st=sr?Date.parse(sr.updated_at):0,lp=DB.prefsAt||0;
+  if(sr&&st>lp){DB.custom=sr.data.custom||DB.custom;Object.assign(DB.prefs,sr.data.prefs||{});DB.prefsAt=st;prefSig=JSON.stringify([DB.custom,DB.prefs]);changed=true}
+  else if(lp>st||!sr)up.push({id:'_settings',data:{custom:DB.custom,prefs:DB.prefs},deleted:false,updated_at:new Date(lp||Date.now()).toISOString()});
+  if(up.length){const {error:e2}=await sb.from('dossiers').upsert(up.map(x=>Object.assign({owner:sbUser.id},x)),{onConflict:'owner,id'});if(e2)throw e2;
+   up.forEach(x=>{DB.sync[x.id]=Date.parse(x.updated_at);if(x.deleted)delete DB.tomb[x.id]})}
+  lastSync=Date.now();try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}setSync('ok');
+  if(changed){if($('#home').classList.contains('on'))renderHome();else if($('#dossier').classList.contains('on')&&curD){const d=getD(curD.id);d?showDossier(d):go('')}renderUser()}
+  if(conf.length)toast('Modifié sur un autre appareil, version la plus récente conservée : '+conf.join(', '))}
+ catch(e){setSync(navigator.onLine===false||/fetch|network/i.test(String(e&&e.message))?'offline':'err',e)}
+ finally{syncBusy=false;if(syncAgain){syncAgain=false;setTimeout(syncNow,800)}}}
+addEventListener('online',()=>schedSync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedSync()});setInterval(()=>{if(sbUser&&!document.hidden)syncNow()},120000);
+prefSig=JSON.stringify([DB.custom,DB.prefs]);
+route();setSv('ok');sbInit();
 }
 </script>
 </body>
