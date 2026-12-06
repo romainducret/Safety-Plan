@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-title" content="Safety Plan">
 <title>Safety Plan – Course de côte & Slalom</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +33,7 @@ html,body{overscroll-behavior:none}
 .brand{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:500;white-space:nowrap;cursor:pointer}
 .brand small{display:block;color:#9aa0a6;font-weight:400;font-size:12px;line-height:1.1}
 .sp{flex:1}
-.appbar.lt{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);height:64px}
+.appbar.lt{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);height:calc(64px + env(safe-area-inset-top))}
 .appbar.lt .brand small{color:var(--mut)}
 .appbar.lt .btn.dk{border-color:var(--line);color:var(--ink)}
 .appbar.lt .btn.dk:hover{background:#f1f3f4}
