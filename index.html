@@ -309,6 +309,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 .rfb{display:inline-block;margin-left:8px;background:#d50000;color:#fff;border-radius:3px;padding:0 6px;font-size:11px;font-weight:700;vertical-align:1px}
 .leaflet-control-rotate a{width:36px!important;height:36px!important;line-height:36px!important}
 .secl{pointer-events:none}
+#map.zlo .secl{display:none}
 .kmm{pointer-events:none}
 .leaflet-interactive.hitl{cursor:pointer}
 .kmm span{position:absolute;transform:translate(-50%,-50%);color:#fff;font:700 10.5px/1 Roboto,Arial,sans-serif;padding:3px 6px;border-radius:9px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.35);font-variant-numeric:tabular-nums;letter-spacing:.02em}
@@ -895,7 +896,7 @@ function initMap(){
  else toast('Outils de tracé indisponibles : bibliothèque non chargée (connexion Internet requise).');
  map.on('click',onMapClick);
  map.on('mousemove',e=>{if(tool!=='measure'||!mA||!mG)return;mG.clearLayers();L.circleMarker(mA,{radius:5,color:'#202124',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(mG);L.polyline([mA,e.latlng],{color:'#fff',weight:2.5,dashArray:'6 5',interactive:false,pmIgnore:true}).addTo(mG);L.tooltip({permanent:true,direction:'top',className:'lbl',offset:[0,-6]}).setLatLng(e.latlng).setContent(mesLbl(mA,e.latlng)).addTo(mG)});
- map.on('moveend',onMove);map.on('zoomend',drawArrows);
+ map.on('moveend',onMove);map.on('zoomend',()=>{zkRefresh();drawArrows()});
  const ro=new ResizeObserver(()=>map.invalidateSize({pan:false}));ro.observe($('#map'))}
 function showEditor(d,p){if(typeof L==='undefined'){toast('Cartographie indisponible : une connexion Internet est nécessaire pour charger la carte.');location.hash='d-'+d.id;return}const same=curP===p;curD=d;curP=p;show('editor');if(!map)initMap();map.invalidateSize();
  if(!same){deselect(true);hist=[];fut=[];renumber();snap=JSON.stringify(p.features);p.layout=p.layout||{fmt:'A4L',title:''}}
@@ -957,8 +958,10 @@ const rf=f=>matV(f,'drouge')>0;
 const persV=f=>Math.max(PMIN,Math.round(+f.pers)||PMIN);
 const matV=(f,k)=>{if(k==='gilet')return persV(f);const m=MAT.find(x=>x.k===k).d;let v=f.mat&&f.mat[k];if(k==='drouge'&&(v==null||v===''))v=f.redflag?1:0;return Math.max(m,v!=null&&v!==''?Math.round(+v)||0:m)};
 function matUI(f){return `<label class="l">Matériel</label><div class="matl">${matL().map(m=>m.k==='gilet'?`<div class="matr" title="Toujours égal au nombre de commissaires requis"><span>${esc(m.l)} <em class="mutd">(= commissaires)</em></span><i></i><input class="f" type="number" disabled id="giletV" value="${persV(f)}"><i></i></div>`:`<div class="matr"><span>${esc(m.l)} <em class="mutd">${m.d?'min. '+m.d:''}</em></span><button class="ib" type="button" data-mt="${m.k}" data-dv="-1" title="Moins">−</button><input class="f" type="number" min="0" step="1" inputmode="numeric" data-k="mat.${m.k}" min="${m.d}" value="${matV(f,m.k)}"><button class="ib" type="button" data-mt="${m.k}" data-dv="1" title="Plus">+</button></div>`).join('')}</div>`}
-function pictoIcon(f){const d=pdef(f.k),s=d.vest?32:(+f.size||32),nb=d.vest&&(f.num!=null||rf(f))?`<div class="pnum${rf(f)?' rf':''}" style="font-size:${Math.max(10,Math.round(s*.36))}px" title="${rf(f)?'Titulaire d\'un drapeau rouge':''}">${f.num!=null?'MP'+esc(f.num):'&nbsp;&nbsp;'}</div>`:'',h=d.vest?Math.round(s*28/24):s;return L.divIcon({className:'pk'+(d.vest?' vest':'')+(sel===f.id?' sel':''),html:`<div class="pin" style="transform:rotate(${d.vest?0:(+f.rot||0)}deg)">${pictoHTML(d,f)}</div>${nb}`,iconSize:[s,h],iconAnchor:[s/2,h/2]})}
-function textIcon(f){const cls='tx'+(f.halo==='box'?' bx':f.halo?' h':'');return L.divIcon({className:'txm'+(sel===f.id?' sel':''),iconSize:null,html:`<div class="${cls}" style="font-size:${+f.size||16}px;color:${col(f.color)};font-weight:${f.bold?700:500};transform:translate(-50%,-50%) rotate(${+f.rot||0}deg)">${esc(f.name||'Texte')}</div>`})}
+function pictoIcon(f){const d=pdef(f.k),s=Math.round((d.vest?32:(+f.size||32))*zk()),nb=d.vest&&(f.num!=null||rf(f))?`<div class="pnum${rf(f)?' rf':''}" style="font-size:${Math.max(7,Math.round(s*.36))}px" title="${rf(f)?'Titulaire d\'un drapeau rouge':''}">${f.num!=null?'MP'+esc(f.num):'&nbsp;&nbsp;'}</div>`:'',h=d.vest?Math.round(s*28/24):s;return L.divIcon({className:'pk'+(d.vest?' vest':'')+(sel===f.id?' sel':''),html:`<div class="pin" style="transform:rotate(${d.vest?0:(+f.rot||0)}deg)">${pictoHTML(d,f)}</div>${nb}`,iconSize:[s,h],iconAnchor:[s/2,h/2]})}
+const zk=()=>{const z=map?map.getZoom():17;return z>=17?1:z>=16?.9:z>=15?.8:z>=14?.68:z>=13?.56:.45};let zkLast=null;
+function zkRefresh(){const k=zk();if(k===zkLast)return;zkLast=k;if(!curP)return;curP.features.forEach(f=>{if(f.kind!=='picto'&&f.kind!=='text')return;const l=layers.get(f.id);if(l&&l.setIcon)l.setIcon(f.kind==='picto'?pictoIcon(f):textIcon(f))})}
+function textIcon(f){const cls='tx'+(f.halo==='box'?' bx':f.halo?' h':'');return L.divIcon({className:'txm'+(sel===f.id?' sel':''),iconSize:null,html:`<div class="${cls}" style="font-size:${Math.max(8,Math.round((+f.size||16)*zk()))}px;color:${col(f.color)};font-weight:${f.bold?700:500};transform:translate(-50%,-50%) rotate(${+f.rot||0}deg)">${esc(f.name||'Texte')}</div>`})}
 function mkLayer(f){let l;
  if(f.kind==='picto')l=L.marker(f.ll,{icon:pictoIcon(f),draggable:true,pmIgnore:true,riseOnHover:true,keyboard:false});
  else if(f.kind==='text')l=L.marker(f.ll,{icon:textIcon(f),draggable:true,pmIgnore:true,keyboard:false});
@@ -996,13 +999,13 @@ function addCut(f,ll){if(ll&&ll.lat!=null)ll=[ll.lat,ll.lng];const pr=projAlong(
  if(!f.sec||f.sec.length<2)f.sec=[{d:0,c:col(f.style.color),n:'Secteur 1'}];if(f.sec.some(s=>Math.abs(s.d-d)<10))return toast('Une limite existe déjà à cet endroit');
  f.sec.push({d,c:SECC[f.sec.length%SECC.length],n:''});f.sec.sort((a,b)=>a.d-b.d);f.sec.forEach((s,i)=>{if(!s.n||/^Secteur \d+$/.test(s.n))s.n='Secteur '+(i+1)});
  commit();setTool('select');select(f.id);toast('Secteur ajouté')}
-function drawArrows(){if(!map||!curP)return;if(!arrG)arrG=L.layerGroup().addTo(map);if(!secG)secG=L.layerGroup().addTo(map);arrG.clearLayers();secG.clearLayers();const SM=L.Projection.SphericalMercator,z=map.getZoom();
+function drawArrows(){if(!map||!curP)return;$('#map').classList.toggle('zlo',map.getZoom()<14);if(!arrG)arrG=L.layerGroup().addTo(map);if(!secG)secG=L.layerGroup().addTo(map);arrG.clearLayers();secG.clearLayers();const SM=L.Projection.SphericalMercator,z=map.getZoom();
  curP.features.forEach(f=>{if(f.kind!=='line'||f.preset!=='trace'||f.hidden||f.lls.length<2)return;const S=secs(f),c=cumD(f.lls),tot=c[c.length-1];
   if(tool==='pan'||tool==='cut'||(tool==='select'&&sel!==f.id)){const hit=L.polyline(f.lls,{weight:30,opacity:0,color:'#000',interactive:true,bubblingMouseEvents:false,pmIgnore:true,className:'hitl'});
    hit.on('click',ev=>{L.DomEvent.stop(ev);if(tool==='pan')return showInfo(f,ev.latlng);if(tool==='cut'){const cf=getF(cutF);if(cf)addCut(cf,ev.latlng);return}if(tool==='select'){if(sel===f.id&&f.snap&&f.wp)return addWp(f,ev.latlng);select(f.id)}});hitLs.push(hit)}
   {const P=q=>SM.project(L.latLng(q)),n=f.lls.length,an=(a,b)=>{const pa=P(a),pb=P(b);return -Math.atan2(pb.y-pa.y,pb.x-pa.x)*180/Math.PI};
    [[f.lls[0],an(f.lls[0],f.lls[1]),'st','Départ'],[f.lls[n-1],an(f.lls[n-2],f.lls[n-1]),'fi','Arrivée']].forEach(([q,a,c,t])=>{
-    const bm=L.marker(q,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-600,icon:L.divIcon({className:'sfl',iconSize:[40,40],iconAnchor:[20,20],html:`<div style="transform:rotate(${(a+bear()).toFixed(1)}deg)"><i class="sfbar ${c}"></i></div>`})});bm._ang=a;bm.addTo(arrG);
+    const bm=L.marker(q,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-600,icon:L.divIcon({className:'sfl',iconSize:[40,40],iconAnchor:[20,20],html:`<div style="transform:rotate(${(a+bear()).toFixed(1)}deg)"><i class="sfbar ${c}" style="height:${Math.round(38*zk())}px;width:${Math.max(5,Math.round(8*zk()))}px"></i></div>`})});bm._ang=a;bm.addTo(arrG);
     if(z>=14){const lm=L.marker(q,{interactive:false,keyboard:false,pmIgnore:true,zIndexOffset:-650,icon:L.divIcon({className:'kmm',iconSize:null,html:`<span class="sft ${c}" style="transform:${kmOff(a+180+bear())}">${t}</span>`})});lm._ang=a+180;lm._km=1;lm.addTo(arrG)}})}
   if(S)S.forEach((s,i)=>{if(s.d>=tot)return;const d1=i<S.length-1?Math.min(S[i+1].d,tot):tot,part=sliceD(f.lls,c,s.d,d1);if(part.length<2)return;
    L.polyline(part,{color:col(s.c),weight:+f.style.weight||6,opacity:1,lineCap:'butt',lineJoin:'round',dashArray:f.style.dash||null,interactive:false,pmIgnore:true}).addTo(secG);
