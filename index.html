@@ -423,7 +423,6 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
     <nav class="rail" id="rail">
       <button data-t="pan" title="Naviguer dans la carte (H)"><span data-ic="hand"></span></button>
       <button data-t="select" title="Créer et modifier : pictogrammes, parcours, textes (E)"><span data-ic="create"></span></button>
-      <button data-t="free" title="Dessin à main levée, stylet (D)"><span data-ic="pen"></span></button>
       <span style="flex:1"></span>
       <button data-t="import" title="Importer une trace (GPX, KML, GeoJSON)"><span data-ic="upload"></span></button>
       <button data-t="export" title="Exporter le plan (GeoJSON)"><span data-ic="download"></span></button>
@@ -909,7 +908,7 @@ function baseThumb(){if(!map||!curP||!$('#baseBtn'))return;const isSat=BASES[cur
 
 /* outils */
 function setTool(t){if(PM&&map)map.pm.disableDraw();if(GEO[t]&&!PM){toast('Outil indisponible : la bibliothèque de tracé n\'a pas pu être chargée.');t='select'}
- if(t!=='free')cont=null;const was=tool;tool=t;if(!map)return;showCont();$('#map').classList.toggle('cross',!['select','pan'].includes(t));$('#map').classList.toggle('panm',t==='pan');if(t!=='select'&&sel)deselect();
+ if(t==='pan')cont=null;const was=tool;tool=t;if(!map)return;showCont();$('#map').classList.toggle('cross',!['select','pan'].includes(t));$('#map').classList.toggle('panm',t==='pan');if(t!=='select'&&sel)deselect();
  if((t==='pan')!==(was==='pan'))layers.forEach(l=>{if(l.dragging&&l instanceof L.Marker)t==='pan'?l.dragging.disable():l.dragging.enable()});
  if(t==='pan'){$('#side').classList.add('off')}
  if(GEO[t]){const z=t==='line',st=z?LINE[pre.line].st:ZONE[pre.zone].st,o=pathOpts({kind:z?'line':'poly',style:st});
@@ -925,6 +924,7 @@ function hint(){const h=$('#hint');if(!curP){h.textContent='';return}
  const m={cut:'Cliquez sur le parcours à l\'endroit où commence le nouveau secteur · Échap pour annuler',pan:curP.features.length?'':'Recherchez le lieu de l\'épreuve, puis passez en mode édition (crayon) pour ajouter des éléments',picto:`Cliquez sur la carte pour placer « ${pdef(pre.picto).label} » · Échap pour terminer`,line:`${LINE[pre.line].label} : cliquez ${DB.prefs.snap!==false?'quelques points le long de la route (elle sera suivie automatiquement)':'pour chaque point'}, double-clic pour terminer · Échap pour annuler`,
  free:`Dessin à main levée – ${pre.freeKind==='zone'?ZONE[pre.zone].label:LINE[pre.line].label} : dessinez au stylet, au doigt ou à la souris, le trait sera nettoyé automatiquement${contF()?' · Recommencez au point bleu pour prolonger la même ligne':''} · Espace + glisser (ou deux doigts) pour déplacer la carte · Échap pour terminer`,
  zone:`${ZONE[pre.zone].label} : cliquez pour chaque sommet, cliquez le premier point pour fermer`,rect:`${ZONE[pre.zone].label} : cliquez-glissez pour tracer le rectangle`,circle:`${ZONE[pre.zone].label} : cliquez au centre puis étirez le rayon`,text:'Cliquez sur la carte pour placer le texte'};
+ if(!m[tool]&&tool==='select'&&!sel&&penSeen&&curP.features.length){h.textContent=contF()?'Stylet : dessinez pour tracer le parcours · repartez du point bleu pour le prolonger':'Stylet : dessinez sur la carte pour tracer le parcours à main levée';return}
  h.textContent=m[tool]||(moving?'Faites glisser l\'élément pour le déplacer':(sel&&['line','poly','circle'].includes(getF(sel)?.kind)?'Faites glisser les sommets · clic droit sur un sommet pour le supprimer':(!curP.features.length?'Recherchez le lieu de l\'épreuve, puis choisissez un pictogramme, une ligne ou une zone dans la bibliothèque':'')))}
 
 /* couches */
@@ -1002,7 +1002,7 @@ function deselect(silent){const wasTr=sel&&getF(sel)?.preset==='trace';if(wasTr)
 /* dessin à main levée */
 let stroke=null,penSeen=false,cont=null,contG=null,spacePan=false;
 function contF(){const f=cont&&getF(cont);return f&&f.kind==='line'&&!f.hidden&&f.preset===pre.line&&pre.freeKind!=='zone'?f:null}
-function showCont(){if(!contG)return;contG.clearLayers();const f=contF();if(!f||tool!=='free')return;const e=f.lls[f.lls.length-1],b=f.lls[0];
+function showCont(){if(!contG)return;contG.clearLayers();const f=contF();if(!f||tool==='pan')return;const e=f.lls[f.lls.length-1],b=f.lls[0];
  L.circleMarker(b,{radius:6,color:'#fff',weight:2,fillColor:'#202124',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(contG);
  L.circleMarker(e,{radius:9,color:'#1a73e8',weight:3,fillColor:'#fff',fillOpacity:1,interactive:false,pmIgnore:true}).addTo(contG);
  L.circleMarker(e,{radius:22,color:'#1a73e8',weight:1.5,dashArray:'4 4',fill:false,interactive:false,pmIgnore:true}).addTo(contG)}
@@ -1013,10 +1013,16 @@ function chaikin(pts,n,closed){let p=pts;for(let k=0;k<n;k++){const o=closed?[]:
  for(let i=0;i<m;i++){const a=p[i],b=p[(i+1)%p.length];o.push(L.point(a.x*.75+b.x*.25,a.y*.75+b.y*.25),L.point(a.x*.25+b.x*.75,a.y*.25+b.y*.75))}if(!closed)o.push(p[p.length-1]);p=o}return p}
 function freeStyle(){return pre.freeKind==='zone'?ZONE[pre.zone].st:LINE[pre.line].st}
 function initFree(){const mw=$('#mapwrap'),c=map.getContainer();contG=L.layerGroup().addTo(map);
+ const ED=['select','picto','line','text','zone','rect','circle'];let pend=null;
+ const startStroke=(e,p0)=>{map.dragging.disable();try{c.setPointerCapture(e.pointerId)}catch(_){}const st=freeStyle();stroke={id:e.pointerId,px:[p0],line:L.polyline([map.containerPointToLatLng(p0)],{color:col(st.color),weight:Math.max(2,Math.min(+st.weight||3,8)),opacity:.8,interactive:false,pmIgnore:true}).addTo(map)}};
+ mw.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&ED.includes(tool)&&curP&&!stroke&&!$('#editor').classList.contains('lay')&&c.contains(e.target)&&!e.target.closest('.leaflet-control,.leaflet-marker-icon,.leaflet-popup')){
+   penSeen=true;pend={id:e.pointerId,p0:map.mouseEventToContainerPoint(e)};e.stopPropagation();return}},true);
+ addEventListener('pointermove',e=>{if(!pend||e.pointerId!==pend.id)return;const p=map.mouseEventToContainerPoint(e);if(p.distanceTo(pend.p0)<7)return;
+  const p0=pend.p0;pend=null;if(PM&&GEO[tool]){tool='select';map.pm.disableDraw();railUI()}if(sel)deselect();pre.freeKind='line';startStroke(e,p0);stroke.px.push(p);stroke.line.addLatLng(map.containerPointToLatLng(p))},true);
+ addEventListener('pointerup',e=>{if(pend&&e.pointerId===pend.id)pend=null},true);addEventListener('pointercancel',e=>{if(pend&&e.pointerId===pend.id)pend=null},true);
  mw.addEventListener('pointerdown',e=>{if(e.pointerType==='pen')penSeen=true;if(tool!=='free'||!curP||stroke||spacePan||(e.pointerType==='mouse'&&e.button!==0))return;
   if(!c.contains(e.target)||e.target.closest('.leaflet-control'))return;if(e.pointerType==='touch'&&(DB.prefs.penOnly||penSeen))return;
-  e.preventDefault();e.stopPropagation();map.dragging.disable();try{c.setPointerCapture(e.pointerId)}catch(_){}
-  const st=freeStyle(),p0=map.mouseEventToContainerPoint(e);stroke={id:e.pointerId,px:[p0],line:L.polyline([map.containerPointToLatLng(p0)],{color:col(st.color),weight:Math.max(2,Math.min(+st.weight||3,8)),opacity:.8,interactive:false,pmIgnore:true}).addTo(map)}},true);
+  e.preventDefault();e.stopPropagation();startStroke(e,map.mouseEventToContainerPoint(e))},true);
  c.addEventListener('pointermove',e=>{if(!stroke||e.pointerId!==stroke.id)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
   for(const ev of (evs.length?evs:[e])){const p=map.mouseEventToContainerPoint(ev);if(p.distanceTo(stroke.px[stroke.px.length-1])>=2){stroke.px.push(p);stroke.line.addLatLng(map.containerPointToLatLng(p))}}});
  const end=e=>{if(stroke&&e.pointerId===stroke.id)finishStroke()};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end)}
