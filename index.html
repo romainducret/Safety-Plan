@@ -1407,7 +1407,7 @@ function visibleFs(){const b=map.getBounds();return curP.features.filter(f=>{if(
 let dlegMin=false;try{dlegMin=localStorage.getItem('dlegMin')==='1'}catch(e){}
 function updDleg(){const D=$('#dleg');if(!D||!map||!curP)return;const show=tool==='pan'&&!$('#editor').classList.contains('lay');if(!show){D.hidden=true;return}
  const lg=legend(visibleFs(),map.getBounds());D.hidden=!lg.length;
- $('#dlul').innerHTML=lg.map(e=>`<li><span class="ls">${e.s}</span><span>${esc(e.lab)}${e.n>1&&e.t==='picto'?` (${e.n})`:''}</span></li>`).join('')}
+ $('#dlul').innerHTML=lg.map(e=>`<li><span class="ls">${e.s}</span><span>${esc(e.lab)}</span></li>`).join('')}
 function renderCart(){if(!curP||!$('#editor').classList.contains('lay'))return;const d=curD,lg=legend(),b=BASES[curP.base];
  const info=[['Discipline',DISC[d.type]],['Date',fmtDate(d.date)],['Lieu',[d.lieu,d.dep].filter(Boolean).join(', ')],['Route',d.route],['Organisateur',d.organisateur],['Visa',d.visa],['Directeur de course',d.contacts.dirCourse?.nom],['Resp. sécurité',d.contacts.respSecu?.nom]].filter(x=>x[1]);
  $('#cart').innerHTML=`<div class="c1">${d.logo?`<img src="${esc(d.logo)}" alt="" style="display:block;max-width:100%;max-height:16mm;margin-bottom:2mm">`:''}<div class="k">Dossier de sécurité</div><div class="t">${esc(curP.layout?.title||d.nom||'Sans titre')}</div><div class="s">${esc(curP.nom)}</div>
