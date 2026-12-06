@@ -59,7 +59,7 @@ textarea.f{height:auto;min-height:64px;padding:8px 10px;resize:vertical}
 input[type=color].f{padding:2px 4px;cursor:pointer}
 label.l{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
 .sv{font-size:12px;color:#9aa0a6;white-space:nowrap;display:flex;align-items:center;gap:4px}
-.sv.err{color:#f28b82}
+.sv.err{color:#f28b82;cursor:pointer}
 .meta{color:var(--mut);font-size:13px}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:#323232;color:#fff;padding:10px 18px;border-radius:4px;box-shadow:var(--sh);z-index:3000;opacity:0;pointer-events:none;transition:.2s;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,0)}
@@ -599,7 +599,8 @@ DB.dossiers.forEach(d=>(d.plans||[]).forEach(p=>(p.features||[]).forEach(f=>{if(
 function svTxt(){const t=DB.savedAt;if(!t)return 'Enregistré';const d=new Date(t),h=d.toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'});return new Date().toDateString()===d.toDateString()?'Enregistré à '+h:'Enregistré le '+d.toLocaleDateString('fr-CH',{day:'numeric',month:'short'})+' à '+h}
 let svS='ok',syncS='off';const SYNCT={busy:' · synchronisation…',ok:' · en ligne',offline:' · hors ligne, synchronisation en attente',err:' · erreur de synchronisation',out:' · non connecté'};
 function setSv(s){if(s)svS=s;$$('.sv').forEach(e=>{e.classList.toggle('err',svS==='err'||syncS==='err');e.innerHTML=(svS==='ok'?ic('check')+svTxt():svS==='err'?'Espace de stockage plein – exportez une sauvegarde':'Enregistrement…')+(SYNCT[syncS]||'');e.title=syncS==='err'&&syncErr?'Erreur : '+syncErr:''})}
-function setSync(s,e){syncS=s;syncErr=e?String(e.message||e):'';setSv()}
+function setSync(s,e){syncS=s;syncErr=e?[e.message||e,e.code,e.details,e.hint].filter(Boolean).join(' – '):'';setSv()}
+document.addEventListener('click',e=>{if(e.target.closest('.sv')&&syncS==='err'){const t=$('#toast');t.textContent='Erreur de synchronisation : '+syncErr;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),12000)}});
 let svT,syncErr='',prefSig='';function writeLocal(){try{const sg=JSON.stringify([DB.custom,DB.prefs]);if(prefSig&&sg!==prefSig)DB.prefsAt=Date.now();prefSig=sg;DB.savedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(DB));setSv('ok')}catch(e){setSv('err')}}
 function save(){setSv('…');clearTimeout(svT);svT=setTimeout(()=>{writeLocal();schedSync()},300)}
 const getD=id=>DB.dossiers.find(d=>d.id===id);
