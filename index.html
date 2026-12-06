@@ -424,14 +424,14 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
       <button data-t="select" title="Créer et modifier : pictogrammes, parcours, textes (E)"><span data-ic="create"></span></button>
       <button data-t="free" title="Dessin à main levée, stylet (D)"><span data-ic="pen"></span></button>
       <span style="flex:1"></span>
-      <button data-t="layout" title="Mise en page et impression"><span data-ic="print"></span></button>
+      <button data-t="import" title="Importer une trace (GPX, KML, GeoJSON)"><span data-ic="upload"></span></button>
+      <button data-t="export" title="Exporter le plan (GeoJSON)"><span data-ic="download"></span></button>
       <button data-t="settings" title="Paramètres"><span data-ic="gear"></span></button>
     </nav>
     <aside class="side" id="side">
       <div class="tabs" id="tabs">
         <button data-tab="lib" class="on">Bibliothèque</button>
         <button data-tab="els">Éléments</button>
-        <button data-tab="map">Carte</button>
       </div>
       <div class="tabc" data-tab="lib">
         <div class="search" style="max-width:none"><span data-ic="search"></span><input class="f" id="libq" placeholder="Filtrer les pictogrammes"></div>
@@ -448,7 +448,6 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
         <button class="prow" data-tx="1"><b style="font:700 14px Roboto,Arial;width:34px;text-align:center">Aa</b>Ajouter un texte</button>
       </div>
       <div class="tabc" data-tab="els" hidden>
-        <div class="estat" id="estat"></div>
         <div class="search" style="max-width:none;margin-bottom:4px"><span data-ic="search"></span><input class="f" id="elq" placeholder="Filtrer les éléments"></div>
         <div id="elist"></div>
       </div>
@@ -918,7 +917,8 @@ function setTool(t){if(PM&&map)map.pm.disableDraw();if(GEO[t]&&!PM){toast('Outil
 function railUI(){const ed=['select','picto','line','zone','rect','circle','text'].includes(tool);$$('#rail [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tool||(b.dataset.t==='select'&&ed)));$$('#zseg [data-zs]').forEach(b=>b.classList.toggle('on',b.dataset.zs===(['rect','circle'].includes(tool)?tool:'zone')))}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;
  if(t==='settings')return openSettings();
- if(t==='layout')return toggleLayout(true);
+ if(t==='import')return $('#bImpGeo').click();
+ if(t==='export')return $('#bExpGeo').click();
  if(t==='select'||t==='free'){$('#side').classList.remove('off');setTab('lib')}setTool(t)});
 function hint(){const h=$('#hint');if(!curP){h.textContent='';return}
  const m={cut:'Cliquez sur le parcours à l\'endroit où commence le nouveau secteur · Échap pour annuler',pan:curP.features.length?'':'Recherchez le lieu de l\'épreuve, puis passez en mode édition (crayon) pour ajouter des éléments',picto:`Cliquez sur la carte pour placer « ${pdef(pre.picto).label} » · Échap pour terminer`,line:`${LINE[pre.line].label} : cliquez ${DB.prefs.snap!==false?'quelques points le long de la route (elle sera suivie automatiquement)':'pour chaque point'}, double-clic pour terminer · Échap pour annuler`,
@@ -1077,7 +1077,6 @@ $('[data-tab=lib].tabc').addEventListener('click',e=>{const b=e.target.closest('
  if(b.dataset.pk){pre.picto=b.dataset.pk;setTool('picto')}else if(b.dataset.lk){if(pre.line!==b.dataset.lk)cont=null;pre.line=b.dataset.lk;pre.freeKind='line';setTool(tool==='free'?'free':'line')}else if(b.dataset.zk){pre.zone=b.dataset.zk;pre.freeKind='zone';if(tool==='free')return setTool('free');setTool(['rect','circle'].includes(tool)?tool:'zone')}else if(b.dataset.zs)setTool(b.dataset.zs);
  else if(b.dataset.tx)setTool('text');else if(b.id==='bNewPk')newPictoDlg()});
 function renderEls(){const fs=curP.features,q=$('#elq').value.trim().toLowerCase(),c=k=>fs.filter(f=>k.includes(f.kind)).length;
- $('#estat').innerHTML=`<div><b>${c(['picto'])}</b>Pictos</div><div><b>${c(['line'])}</b>Lignes</div><div><b>${c(['poly','circle'])}</b>Zones</div><div><b>${c(['text'])}</b>Textes</div>`;
  const G=[['Pictogrammes',['picto']],['Lignes',['line']],['Zones',['poly','circle']],['Textes',['text']]];let h='';
  G.forEach(([t,k])=>{const ls=fs.filter(f=>k.includes(f.kind)&&(!q||(f.name||'').toLowerCase().includes(q)));if(!ls.length)return;
   h+=`<div class="sec">${t}</div>`+ls.map(f=>{let m='';if(f.kind==='line')m=fmtLen(lenM(f.lls));else if(f.kind==='poly')m=fmtArea(areaM2(f.lls));else if(f.kind==='circle')m='r '+fmtLen(+f.r);
