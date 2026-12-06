@@ -934,7 +934,7 @@ function setTool(t){if(PM&&map)map.pm.disableDraw();if(t!=='sf'){sf={};sfG&&sfG.
  if(t==='pan'){$('#side').classList.add('off')}
  if(GEO[t]){const z=t==='line',st=z?LINE[pre.line].st:ZONE[pre.zone].st,o=pathOpts({kind:z?'line':'poly',style:st});
   map.pm.enableDraw(GEO[t],{snappable:true,continueDrawing:false,finishOn:(t==='line'||t==='zone')?'dblclick':null,templineStyle:{color:st.color,weight:Math.max(2,st.weight)},hintlineStyle:{color:st.color,dashArray:'4,6',weight:2},pathOptions:o})}
- $('#editor').classList.toggle('mpan',t==='pan');drawArrows();hint();updDleg();if(tab==='lib')renderLib();else railUI()}
+ $('#editor').classList.toggle('mpan',t==='pan');if(was==='sf'&&t!=='sf')renderProps();drawArrows();hint();updDleg();if(tab==='lib')renderLib();else railUI()}
 function railUI(){const ed=['select','picto','line','zone','rect','circle','text','sf'].includes(tool);$$('#rail [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===tool||(b.dataset.t==='select'&&ed)));$$('#zseg [data-zs]').forEach(b=>b.classList.toggle('on',b.dataset.zs===(['rect','circle'].includes(tool)?tool:'zone')))}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;
  if(t==='settings')return openSettings();
