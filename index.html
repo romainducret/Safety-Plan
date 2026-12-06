@@ -2,7 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Safety Plan – Course de côte & Slalom</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -20,7 +22,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.view{display:none;height:100vh}
+.view{display:none;height:100vh;height:var(--vh,100vh)}
+@supports (height:100dvh){.view{height:100dvh}}
+html,body{overscroll-behavior:none}
+.appbar{padding-top:env(safe-area-inset-top);height:calc(56px + env(safe-area-inset-top));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 .view.on{display:flex;flex-direction:column}
 .appbar{height:56px;flex:none;background:var(--rail);color:#e8eaed;display:flex;align-items:center;gap:10px;padding:0 12px 0 16px;z-index:5}
 .brand{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:500;white-space:nowrap;cursor:pointer}
@@ -221,7 +226,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 .qres button:hover,.qres button:focus{background:#f1f3f4}
 .qres .m{padding:12px 14px;color:var(--mut);font-size:13px}
 .ebody{flex:1;display:flex;min-height:0;position:relative}
-.rail{width:56px;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:6px 0;gap:2px;flex:none;border-top:1px solid #3c4043;z-index:4}
+.rail{width:calc(56px + env(safe-area-inset-left));padding-left:env(safe-area-inset-left)!important;overflow-y:auto;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom));gap:2px;flex:none;border-top:1px solid #3c4043;z-index:4}
 .rail button{width:44px;height:44px;border-radius:8px;border:0;background:transparent;color:#bdc1c6;cursor:pointer;display:grid;place-items:center}
 .rail button:hover{background:var(--rail2);color:#fff}
 .rail button.on{background:#394457;color:#8ab4f8}
@@ -277,7 +282,7 @@ table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;whi
 #map.cross,#map.cross .leaflet-interactive{cursor:crosshair;touch-action:none}
 #map.panm,#map.panm .leaflet-interactive{cursor:grab}
 #cart{display:none}
-.status{height:26px;background:var(--rail);color:#bdc1c6;font-size:12px;display:flex;align-items:center;gap:20px;padding:0 12px;flex:none;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.status{height:calc(26px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)!important;background:var(--rail);color:#bdc1c6;font-size:12px;display:flex;align-items:center;gap:20px;padding:0 12px;flex:none;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 .status b{font-weight:400;color:#e8eaed}
 .hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:900;background:rgba(32,33,36,.92);color:#fff;padding:8px 16px;border-radius:18px;font-size:13px;box-shadow:var(--sh);max-width:calc(100% - 32px);text-align:center;pointer-events:none}
 .hint:empty{display:none}
@@ -1337,6 +1342,7 @@ async function syncNow(){if(!sb||!sbUser)return;if(syncBusy){syncAgain=true;retu
  finally{syncBusy=false;if(syncAgain){syncAgain=false;setTimeout(syncNow,800)}}}
 addEventListener('online',()=>schedSync());document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedSync()});setInterval(()=>{if(sbUser&&!document.hidden)syncNow()},120000);
 prefSig=JSON.stringify([DB.custom,DB.prefs]);
+const setVh=()=>document.documentElement.style.setProperty('--vh',innerHeight+'px');setVh();addEventListener('resize',setVh);addEventListener('orientationchange',()=>setTimeout(setVh,300));
 route();setSv('ok');sbInit();
 }
 </script>
